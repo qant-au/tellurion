@@ -26,9 +26,20 @@ set -euo pipefail
 BAR="$(cd "$(dirname "$0")/.." && pwd -P)"   # always this checkout: an inherited $BAR is ignored
 case "$BAR" in *" "*) echo "FATAL: the checkout path contains a space, which the build flags and loops do not support: $BAR" >&2; exit 1;; esac
 DEPS="$BAR/deps"
-PREFIX="${STATIC_PREFIX:-$DEPS/static}"
+# STATIC_LIBS_COMPILER=gcc (the gcc engine trial, tlr-071): build with Homebrew
+# gcc 15, as upstream's Linux release does, into deps/static-gcc. DevIL is C++:
+# built by clang it uses libc++, which a gcc engine (libstdc++) cannot link.
+STATIC_LIBS_COMPILER="${STATIC_LIBS_COMPILER:-clang}"
+case "$STATIC_LIBS_COMPILER" in
+  clang) PREFIX="${STATIC_PREFIX:-$DEPS/static}"; WORK="$DEPS/static-build" ;;
+  gcc)
+    GCC_BIN="$(brew --prefix gcc@15 2>/dev/null)/bin"
+    [ -x "$GCC_BIN/g++-15" ] || { echo "FATAL: STATIC_LIBS_COMPILER=gcc needs Homebrew gcc@15" >&2; exit 1; }
+    export CC="$GCC_BIN/gcc-15" CXX="$GCC_BIN/g++-15"
+    PREFIX="${STATIC_PREFIX:-$DEPS/static-gcc}"; WORK="$DEPS/static-build-gcc" ;;
+  *) echo "FATAL: STATIC_LIBS_COMPILER must be clang or gcc" >&2; exit 2;;
+esac
 DL="$DEPS/static-src"
-WORK="$DEPS/static-build"
 TARGET="${MACOSX_DEPLOYMENT_TARGET:-26.0}"
 UPSTREAM_RECIPE="spring-static-libs@master (2026-03-24)"
 GCS_CACHE_BASE=https://storage.googleapis.com/recoil-linux-static-build-sources-17834
@@ -48,7 +59,7 @@ minizip-ng-4.0.10.tar.gz|https://github.com/nmoinvaz/minizip/archive/refs/tags/4
 '
 
 # ---- provenance ---------------------------------------------------------------
-want_stamp() { echo "recipe=$UPSTREAM_RECIPE"; echo "target=$TARGET"; echo "$SOURCES" | grep -v '^$' | cut -d'|' -f1,3; shasum -a 256 "$0" | cut -d' ' -f1; }
+want_stamp() { echo "recipe=$UPSTREAM_RECIPE"; echo "target=$TARGET"; [ "$STATIC_LIBS_COMPILER" = clang ] || echo "compiler=$STATIC_LIBS_COMPILER"; echo "$SOURCES" | grep -v '^$' | cut -d'|' -f1,3; shasum -a 256 "$0" | cut -d' ' -f1; }
 STAMP="$PREFIX/.provenance"
 if [ "${STATIC_LIBS_FORCE:-0}" != 1 ] && [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$(want_stamp)" ]; then
   echo "$PREFIX"; exit 0
@@ -86,6 +97,7 @@ CMAKE_COMMON=(-G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_DEPLOYMENT_TARGET=
   -DCMAKE_C_FLAGS="$CF" -DCMAKE_CXX_FLAGS="$CF" -DCMAKE_INSTALL_PREFIX="$PREFIX"
   -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_IGNORE_PREFIX_PATH="/opt/homebrew;/usr/local"
   -DCMAKE_FIND_FRAMEWORK=NEVER -DCMAKE_POLICY_VERSION_MINIMUM=3.5)
+[ "$STATIC_LIBS_COMPILER" = gcc ] && CMAKE_COMMON+=(-DCMAKE_C_COMPILER="$CC" -DCMAKE_CXX_COMPILER="$CXX")
 J=$(sysctl -n hw.ncpu)
 
 echo "=== zlib 1.3.1"

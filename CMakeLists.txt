@@ -37,6 +37,20 @@ if    (APPLE)
 	endif ()
 	enable_language(OBJC)
 	enable_language(OBJCXX)
+	if    (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		# Do not let CMake add clang's -lc++ to targets with Objective-C++ in
+		# them. ld64 takes each symbol from the first library that has it, and
+		# -lc++ comes before gcc's own runtime on the link line, so libc++abi's
+		# __dynamic_cast, __gxx_personality_v0 and vmi type-info vtable were
+		# used for the whole engine while the rest of the C++ ABI came from
+		# libstdc++: dynamic_cast returned null on gcc's type info (RmlUi's
+		# Context constructor crashed). The .mm files use the C++ library only
+		# through headers, and the ABI entry points they need (__cxa_*, the
+		# personality routine, operator new/delete) are the shared Itanium
+		# ones, which libstdc++ provides.
+		set(CMAKE_OBJC_IMPLICIT_LINK_LIBRARIES "")
+		set(CMAKE_OBJCXX_IMPLICIT_LINK_LIBRARIES "")
+	endif ()
 endif (APPLE)
 
 # Force Unicode WinAPI

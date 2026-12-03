@@ -61,6 +61,7 @@ fi
 # is already built by gcc with the fleet's flags.
 ENGINE_COMPILER="${ENGINE_COMPILER:-clang}"
 COMPILER_ARGS=()
+ASM_MAP=""
 case "$ENGINE_COMPILER" in
   clang) ;;
   gcc)
@@ -73,6 +74,12 @@ case "$ENGINE_COMPILER" in
     # inline (clang builds never link it), so tell mimalloc it is absent.
     COMPILER_ARGS+=(-Dmi_has_libatomic=0 -DMI_LIBPATH_atomic=MI_LIBPATH_atomic-NOTFOUND)
     [ -z "${ENGINE_BUILD:-}" ] && [ "$MAC_DIAGNOSTICS" != 1 ] && BUILD="$BAR/build-engine-gcc"
+    # gcc hands its output to Apple's assembler, which writes its own working
+    # directory as DW_AT_comp_dir; the map has to reach it too (C and C++ only:
+    # the Objective-C files go through clang's integrated assembler).
+    ASM_MAP="-Wa,-fdebug-prefix-map=$BAR=."
+    # the static third-party set built by gcc too (DevIL is C++)
+    export STATIC_LIBS_COMPILER=gcc
     ;;
   *) echo "FATAL: ENGINE_COMPILER must be clang or gcc, not $ENGINE_COMPILER"; exit 2;;
 esac
@@ -180,12 +187,12 @@ cmake --fresh -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_BUILD_TYPE=RELWITHDEBINFO \
   -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
-  -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
+  -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP $ASM_MAP" \
+  -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP $ASM_MAP" \
   -DCMAKE_OBJC_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
   -DCMAKE_OBJCXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
-  -DCMAKE_C_FLAGS="$PREFIX_MAP" \
-  -DCMAKE_CXX_FLAGS="$PREFIX_MAP" \
+  -DCMAKE_C_FLAGS="$PREFIX_MAP $ASM_MAP" \
+  -DCMAKE_CXX_FLAGS="$PREFIX_MAP $ASM_MAP" \
   -DCMAKE_OBJC_FLAGS="$PREFIX_MAP" \
   -DCMAKE_OBJCXX_FLAGS="$PREFIX_MAP" \
   -DAI_TYPES="${AI_TYPES:-NATIVE}" -DAI_EXCLUDE_REGEX="CppTestAI" \
