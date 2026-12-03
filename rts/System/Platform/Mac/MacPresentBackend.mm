@@ -29,8 +29,10 @@
 // (float3 -> SpringMath -> streflop/sse2neon), which is neither needed here
 // nor compatible with this Objective-C++ TU
 #include <glad/glad.h>
-#include "System/Config/ConfigHandler.h"
-#include "Rendering/GlobalRendering.h"
+// Config and GPU stamps go through MacEngineBridge: this file may be compiled
+// by clang against libc++ while the engine uses gcc's libstdc++, so it must
+// not call engine APIs that take C++ standard-library types.
+#include "MacEngineBridge.h"
 #include "System/Log/ILog.h"
 #include "System/Misc/SpringTime.h"
 #include "System/TimeProfiler.h"
@@ -45,10 +47,9 @@
 #define MAC_DLOG(...) ((void)0)
 #endif
 
-CONFIG(int, MacPresentDirect).defaultValue(1).minimumValue(0).maximumValue(1).description("macOS: present shader reads the readback ring directly from unified memory (0 = IOSurface staging path). Runtime-changeable so perf A/B legs can share one seeked process.");
-CONFIG(float, MacRenderScale).defaultValue(1.0f).minimumValue(0.5f).maximumValue(1.0f).description("macOS: fraction of the window's pixel resolution the game renders at (0.5-1.0). Below 1.0 the frame is upscaled to the window at present time (see MacUpscaler). Lower = faster readback and rendering. Applied at startup and on window resize.");
-CONFIG(bool, MacCrispInterface).defaultValue(false).description("macOS: with MacRenderScale below 1, draw the interface and text at the window's full resolution; only the 3D world renders at MacRenderScale and is stretched to the window (plain smooth scaling, no MetalFX). Requires restart.");
-CONFIG(int, MacUpscaler).defaultValue(1).minimumValue(0).maximumValue(1).description("macOS: how a frame rendered below window resolution is upscaled. 0 = plain stretch, 1 = MetalFX spatial upscaler (falls back to plain stretch if unavailable). Runtime-changeable.");
+// The present settings (MacPresentDirect, MacRenderScale, MacCrispInterface,
+// MacUpscaler) are declared in MacEngineBridge.cpp.
+
 
 // A truly zero-copy present (render the engine FBO directly into the
 // IOSurface that Metal samples - no readback at all) is blocked on Mesa
@@ -124,9 +125,9 @@ std::atomic<bool> renderScaleActive = {false};
 
 double ConfiguredRenderScale()
 {
-	if (configHandler == nullptr)
+	if (!MacEngineBridge::ConfigAvailable())
 		return 1.0;
-	return std::clamp(double(configHandler->GetFloat("MacRenderScale")), 0.5, 1.0);
+	return std::clamp(double(MacEngineBridge::ConfigFloat("MacRenderScale")), 0.5, 1.0);
 }
 
 double ActiveRenderScale()
@@ -147,24 +148,22 @@ void ApplyDisplayPacing(int vsync)
 	LOG("[EGL] VSync=%d: frames %s", vsync, (vsync != 0) ? "paced to the display" : "not paced to the display");
 }
 
-struct PresentDirectObserver {
-	void ConfigNotify(const std::string& key, const std::string& value) {
-		if (key == "VSync") {
-			// SDL's swap interval never reaches this present path (there is no
-			// SDL GL swap), so the setting is honoured here: any non-zero value
-			// paces the render loop to the display
-			ApplyDisplayPacing(atoi(value.c_str()));
-			return;
-		}
-		if (key == "MacUpscaler") {
-			upscalerCfg.store(atoi(value.c_str()), std::memory_order_relaxed);
-			ApplyUpscaler();
-			return;
-		}
-		presentDirect.store(atoi(value.c_str()), std::memory_order_relaxed);
+void PresentConfigChanged(const char* key, const char* value)
+{
+	if (strcmp(key, "VSync") == 0) {
+		// SDL's swap interval never reaches this present path (there is no
+		// SDL GL swap), so the setting is honoured here: any non-zero value
+		// paces the render loop to the display
+		ApplyDisplayPacing(atoi(value));
+		return;
 	}
-};
-PresentDirectObserver presentDirectObserver;
+	if (strcmp(key, "MacUpscaler") == 0) {
+		upscalerCfg.store(atoi(value), std::memory_order_relaxed);
+		ApplyUpscaler();
+		return;
+	}
+	presentDirect.store(atoi(value), std::memory_order_relaxed);
+}
 
 // Pipelined readback depth: frames of present latency between the GPU pack
 // of a frame and its present. 2 is the default (docs/PERFORMANCE.md);
@@ -458,7 +457,7 @@ bool CreateContext(SDL_Window* window)
 	// chosen from the configured scale (its GL hooks are installed with the
 	// context); until a game loads the active scale is 1 and it is inert.
 	const double rs = ActiveRenderScale();
-	const bool crisp = configHandler->GetBool("MacCrispInterface") && ConfiguredRenderScale() < 1.0 && !perfSize && !noRetina;
+	const bool crisp = MacEngineBridge::ConfigBool("MacCrispInterface") && ConfiguredRenderScale() < 1.0 && !perfSize && !noRetina;
 	MacCrisp::Configure(crisp);
 	renderScaled.store(rs < 1.0 && !crisp, std::memory_order_relaxed);
 	ApplyUpscaler();
@@ -585,12 +584,13 @@ bool CreateContext(SDL_Window* window)
 	// keep it current through a config observer, instead of a per-frame
 	// config-map query in PresentFrame (the callback fires on the main
 	// thread from ConfigHandler::Update, so mid-run flips still apply).
-	if (configHandler != nullptr) {
-		presentDirect.store(configHandler->GetInt("MacPresentDirect"), std::memory_order_relaxed);
-		upscalerCfg.store(configHandler->GetInt("MacUpscaler"), std::memory_order_relaxed);
+	if (MacEngineBridge::ConfigAvailable()) {
+		presentDirect.store(MacEngineBridge::ConfigInt("MacPresentDirect"), std::memory_order_relaxed);
+		upscalerCfg.store(MacEngineBridge::ConfigInt("MacUpscaler"), std::memory_order_relaxed);
 		ApplyUpscaler();
-		ApplyDisplayPacing(configHandler->GetInt("VSync"));
-		configHandler->NotifyOnChange(&presentDirectObserver, {"MacPresentDirect", "MacUpscaler", "VSync"});
+		ApplyDisplayPacing(MacEngineBridge::ConfigInt("VSync"));
+		static const char* const keys[] = {"MacPresentDirect", "MacUpscaler", "VSync"};
+		MacEngineBridge::NotifyOnConfigChange(&PresentConfigChanged, keys, 3);
 	}
 
 	// Set up the manual present path now that the layer + context exist.
@@ -697,7 +697,7 @@ static double HardwareBackingScale(SDL_Window* window);
 double EffectiveBackingScale(SDL_Window* window)
 {
 	const double hw = HardwareBackingScale(window);
-	if (configHandler == nullptr)
+	if (!MacEngineBridge::ConfigAvailable())
 		return hw;
 
 	const double rs = ActiveRenderScale();
@@ -1125,7 +1125,7 @@ bool DirectPresentFrame(int rdW, int rdH, GLenum readFormat, int lagFrames)
 	if (dpFence[cur] != nullptr)
 		glDeleteSync(dpFence[cur]);
 	dpFence[cur] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-	globalRendering->GPUStamp("Present::Pack", true);
+	MacEngineBridge::GPUStamp("Present::Pack", true);
 	glFlush(); // submit the pack now; otherwise it rides the NEXT frame's flush
 
 	bool presented = true;

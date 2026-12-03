@@ -85,7 +85,7 @@ static NSMenu* DockMenu(id, SEL, NSApplication*) { return dockMenu; }
 
 namespace MacBugReport {
 
-void InstallMenuItem(const std::string& writeDir)
+void InstallMenuItem(const char* writeDir)
 {
 	@autoreleasepool {
 		char exe[PATH_MAX];
@@ -102,7 +102,7 @@ void InstallMenuItem(const std::string& writeDir)
 			return;
 
 		bridgePath = [bridge copy];
-		writeDirPath = [[NSString stringWithUTF8String:writeDir.c_str()] copy];
+		writeDirPath = [[NSString stringWithUTF8String:writeDir] copy];
 
 		static TellurionBugReportTarget* target = [[TellurionBugReportTarget alloc] init];
 		NSMenuItem* item = [[NSMenuItem alloc] initWithTitle:@"Save Bug Report…" action:@selector(saveBugReport:) keyEquivalent:@""];
