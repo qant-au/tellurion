@@ -58,13 +58,8 @@ Lua as `Engine.versionFull`. The sync version, which demos, saves and the
 network compare, is the bare engine tag.
 
 `packaging/release-build.sh` is what the app targets call; its header lists
-every option. The build carries the test server setting
-(`Contents/Resources/test-lobby.conf`) unless `ONLINE=0` (off) or `ONLINE=1`
-(no setting: BAR's standard settings and BAR's lobby) is on the `make` command
-line, as in `make app ONLINE=0`. `LOBBY=host:port` names another test server.
-Both are ignored when they only sit in the environment (see the README).
-`packaging/release-build.sh --print-config` with the same options prints which
-of the three a build would get and stops.
+every option. Online play is off unless `ONLINE=1` is on the `make` command
+line (see the README).
 
 The build keeps two copies of the driver: `deps/mesa-native` for
 `make engine` and the test scripts, and `deps/mesa-native-release` for the

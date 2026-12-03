@@ -79,7 +79,10 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 OUT="$BAR/logs/local/visreg-$STAMP"; mkdir -p "$OUT"
 
 # Isolated write dir: the widget, the shot list and fixed settings live here, so
-# the player's own settings and widgets are never touched.
+# the player's own settings and widgets are never touched. The engine is started
+# with --config on this one file, so the player's springsettings.cfg is not read
+# either. settings.cfg beside the baselines, when there is one, holds the engine
+# settings the baselines were taken with.
 WD=$(mktemp -d "${TMPDIR:-/tmp}/visreg.XXXXXX")
 trap 'rm -rf "$WD"' EXIT
 mkdir -p "$WD/LuaUI/Widgets"
@@ -110,6 +113,7 @@ EdgeMoveWidth = 0
 WindowedEdgeMove = 0
 Sound = 0
 CFG
+[ -f "$BASE/settings.cfg" ] && grep -v '^#' "$BASE/settings.cfg" >> "$WD/springsettings.cfg"
 # extra engine settings for one run, e.g. VISREG_EXTRA_SETTINGS='GPUTimers = 1'
 # (newline-separated); the pictures are still compared against the baselines
 [ -n "${VISREG_EXTRA_SETTINGS:-}" ] && printf '%s\n' "$VISREG_EXTRA_SETTINGS" >> "$WD/springsettings.cfg"
@@ -120,7 +124,7 @@ EGL_PLATFORM=surfaceless VK_ICD_FILENAMES="$ICD" VK_DRIVER_FILES="$ICD" \
 GALLIUM_DRIVER=zink MESA_LOADER_DRIVER_OVERRIDE=zink MESA_GL_VERSION_OVERRIDE=4.6 \
 DYLD_FALLBACK_LIBRARY_PATH="$C/Frameworks" \
 SPRING_DATADIR="$CONTENT:$RES" "$TIMEOUT_BIN" 420 \
-  "$C/MacOS/spring" --write-dir "$WD" "$DEMO" > "$OUT/engine.log" 2>&1
+  "$C/MacOS/spring" --config "$WD/springsettings.cfg" --write-dir "$WD" "$DEMO" > "$OUT/engine.log" 2>&1
 RC=$?
 cp "$WD/infolog.txt" "$OUT/" 2>/dev/null || true
 
