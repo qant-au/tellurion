@@ -7,7 +7,7 @@ through the next merge.
 
 Pull request and issue numbers are on
 [beyond-all-reason/RecoilEngine](https://github.com/beyond-all-reason/RecoilEngine)
-unless a row says otherwise. States were read on 2026-11-16; re-read them
+unless a row says otherwise. States were read on 2026-12-04; re-read them
 before acting on a row.
 
 ## Rules That Apply
@@ -119,7 +119,6 @@ contribution.
 | #3695 | tomjn | LuaVBO: Lua errors instead of crashes on unusable buffers | open |
 | #3700 | tomjn | Headless: do not decode S3O textures that are never drawn | open |
 | #3615 | moss-orbit-9f339e | Headless builds report no GLSL or NPOT support | open |
-| #3631 | moss-orbit-9f339e | Log outside the texture pool mutex when saving a bitmap | open |
 | #3271 | tomjn | macOS integration branch (the GL 3.0 check and the DXT alpha fix came from it) | draft |
 
 ## Already Upstream
@@ -130,8 +129,9 @@ contribution.
 | #3289 | `views::enumerate` fallback for libc++ | in the current tag |
 | #3290 | `testClampRad` undefined conversion | in the current tag |
 | #3340 | Audio output closed when a device is added | merged |
-| #3690 | macOS: the spinning-disk warning on every archive | merged; in 2026.11.01 and 2026.11.02 (pre-releases), ours drops when we rebase onto one |
-| #3691 | nv_dds: `flip_dxt5_alpha` wrote past the block (tomjn) | merged 2026-11-10; in 2026.11.01 and 2026.11.02 (pre-releases) |
+| #3690 | macOS: the spinning-disk warning on every archive | merged; in 2026.11.01 and later (pre-releases). Ours drops when one of them is merged |
+| #3691 | nv_dds: `flip_dxt5_alpha` wrote past the block (tomjn) | merged 2026-11-10; in 2026.11.01 and later (pre-releases) |
+| #3631 | Log outside the texture pool mutex when saving a bitmap (moss-orbit-9f339e) | merged 2026-11-18; in 2026.11.03 and later (pre-releases). The carried commit drops when one of them is merged |
 
 ## Declined Upstream, Removed Here
 

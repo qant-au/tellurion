@@ -62,7 +62,7 @@ one engine runs on the other.
 ## The Register
 
 Every change the macOS layer makes to code that can reach synced state is
-listed in [SYNC_VALIDATION.md, Appendix A](SYNC_VALIDATION.md#appendix-a--register-of-synced-code-changes),
+listed in [SYNC_VALIDATION.md, Appendix A](SYNC_VALIDATION.md#appendix-a-register-of-synced-code-changes),
 with the reason the fleet's x86 results are unchanged. It is read off the
 diff against the upstream tag, with the command printed above it. Regenerate
 it at every engine merge and whenever one of those paths changes. A synced

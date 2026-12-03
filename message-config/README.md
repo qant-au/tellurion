@@ -1,13 +1,13 @@
-# Tellurion — launcher messages
+# Tellurion: Launcher Messages
 
 **Tellurion** fetches a single file, [`messages.json`](messages.json),
 on startup to show announcements or, when needed, to block a known-bad build.
 It is read only by Tellurion (not the plain engine build). Editing it is
-how you talk to everyone who has the launcher installed — no app update needed.
+how you talk to everyone who has the launcher installed, with no app update needed.
 
 ## Editing (one file per message)
 
-You do **not** hand-edit `messages.json` — it is generated. Instead add/edit a
+You do **not** hand-edit `messages.json`: it is generated. Instead add/edit a
 small file per message under [`messages/`](messages), named
 `YYYY-MM-DD-slug.jsonc` (the date prefix sets display order). Then assemble:
 
@@ -28,7 +28,7 @@ and the set readable no matter how many there are.
 - Fetched fresh **every launch**, never cached (a fixed-id message can have its
   content changed and users must see the update).
 - **Fail-open**: if the file is unreachable or unparseable, the launcher just
-  continues. A message is a courtesy, never a gate — the launcher's own
+  continues. A message is a courtesy, never a gate: the launcher's own
   disclaimer is hardcoded and local, so nothing here can weaken it offline.
 - Messages that apply to the running version are shown **oldest → newest** (by
   `date`).
@@ -94,9 +94,9 @@ A message with **no** `continue`/open-url-then-continue path is a hard block
 The current file always wins:
 
 - A message set to `frequency: always` (or made non-suppressible) is shown even
-  to users who previously suppressed it — flip a message to forced to override
+  to users who previously suppressed it: flip a message to forced to override
   earlier "don't show again".
 - Deleting a message stops it for everyone.
 
 See [`examples/`](examples) for worked examples of every combination (they are
-documentation only — files there are NOT assembled into `messages.json`).
+documentation only: files there are NOT assembled into `messages.json`).

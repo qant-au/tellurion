@@ -5,13 +5,13 @@
 If you find a security problem in **this port** (the engine build, the
 launcher, the packaging, or the build pipeline), please use GitHub's
 [private vulnerability reporting](../../security/advisories/new) on this
-repository rather than a public issue. Best-effort response — this is an
+repository rather than a public issue. Response is best effort: this is an
 unofficial community project, not a company.
 
 If you believe **game content** (anything downloaded from BAR's content
 network) is malicious, report it to the
-[Beyond All Reason project](https://github.com/beyond-all-reason/Beyond-All-Reason)
-— they control that content; this project does not host, vet, or modify it.
+[Beyond All Reason project](https://github.com/beyond-all-reason/Beyond-All-Reason).
+They control that content; this project does not host, vet, or modify it.
 
 ## What this project ships
 

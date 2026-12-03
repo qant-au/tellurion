@@ -22,21 +22,20 @@ virtual machine.
 
 - **Engine:** an upstream Recoil release tag plus this repository's macOS
   layer. The tag, and every other pinned version, is in
-  [docs/VERSIONS.md](docs/VERSIONS.md). The current tag is BAR's Engine Test
-  engine, which is ahead of the engine BAR's production servers run, so until
-  BAR moves, a build from this tree can replay and join **Engine Test games
-  only**.
+  [docs/VERSIONS.md](docs/VERSIONS.md). The current tag is the engine BAR's
+  production servers run, so a build from this tree replays production games
+  and can share a game with official clients on that engine.
 - **No release has been published yet.** There is nothing to download: the
   way to run it today is to [build it](#building). Builds are ad-hoc signed
   and run on the Mac that built them.
 - **Online play is switched off** in every build. No request to connect to
   BAR's servers has been made for this repository yet. Skirmish against AI,
   replays and local-network games work. See [Online Play](#online-play).
-- **Simulation:** a public replay recorded by BAR's fleet on this engine
-  version re-simulates with every recorded checksum equal, on the macOS build
-  and on this tree's own Linux build. What has and has not been run on the
-  current engine version is in
-  [docs/SYNC_VALIDATION.md](docs/SYNC_VALIDATION.md), section 3b.
+- **Simulation:** three public replays recorded by BAR's fleet on this engine
+  version re-simulate with every recorded checksum equal on the macOS build,
+  and one of them on this tree's own Linux build as well. What has and has not
+  been run on the current engine version is in
+  [docs/SYNC_VALIDATION.md](docs/SYNC_VALIDATION.md), section 3c.
 - **Against the official Windows and Linux builds:**
   [docs/PARITY.md](docs/PARITY.md) is the row-by-row status.
 

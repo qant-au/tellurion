@@ -1,17 +1,17 @@
-# Sync validation — method, extent, and limits
+# Sync Validation: Method, Extent And Limits
 
 Beyond All Reason is lockstep-deterministic: every client simulates the whole
 game and only player *commands* cross the network. That only works if every
 machine computes **bit-identical** floating-point results for every one of
 millions of operations per game. A port that gets one bit wrong anywhere in
-the simulation desyncs — worst case mid-game, for every player in the match.
+the simulation desyncs, at worst mid-game and for every player in the match.
 
 We assumed this port would break sync, and set out to prove that it did.
 This document describes exactly what was tested, how you can reproduce it,
 and what remains unproven. Every claim states its evidence, and every set of
 numbers states the engine version and build it was measured on: sections 1 to 4
 come from the original port at engine 2025.06.24 unless a subsection says
-otherwise, and 3a and 3b are this repository's own runs. Evidence from one
+otherwise, and 3a, 3b and 3c are this repository's own runs. Evidence from one
 engine version does not certify another (section 5). The rules this evidence
 is measured against are in `docs/DETERMINISM.md`.
 
@@ -54,7 +54,7 @@ links, on macOS and on the x86 Linux build of the same tree
 ## 2. Fleet libm parity: the hybrid streflop build
 
 Linux/Windows release builds are compiled with gcc, which passes
-`-fsingle-precision-constant` — a gcc-only flag that demotes unsuffixed FP
+`-fsingle-precision-constant`, a gcc-only flag that demotes unsuffixed FP
 literals in streflop's double-precision libm to float precision. Clang has
 no equivalent, so a pure-clang build diverges from the fleet by up to ~45
 ULPs in `asin`/`acos`-family results. The build therefore recompiles the
@@ -72,7 +72,7 @@ What this does and does not show:
   (`scripts/check-dbl64-marker.sh`, in the build and again on the staged
   release binary): a double libm function linked into one must come from the
   gcc-built objects.
-- On 2026.09.02 no engine binary links a double libm function at all. The
+- On 2026.09.02 and 2026.09.03 no engine binary links a double libm function at all. The
   engine calls the single-precision functions only, and the same is true of
   the x86 Linux build of this tree. The swap is therefore a guard for the day
   engine code starts calling one, not something play depends on today.
@@ -90,7 +90,7 @@ community) re-simulated on this port, every frame checksum-compared:
 
 | Demo | Frames | Result |
 |---|---|---|
-| Public replay matrix (6 demos, mixed maps/modes) | — | 6/6 PASSED |
+| Public replay matrix (6 demos, mixed maps/modes) | not recorded | 6/6 PASSED |
 | Iron Isle 8v8 (48 min) | 86,632 | PASSED, zero sync errors |
 | Rosetta 8v8 (53 min) | 87,936 | PASSED, zero sync errors |
 | All That Glitters 8v8 | 92,040 | PASSED, zero sync errors |
@@ -194,12 +194,12 @@ Scavengers), a run of the Windows binary, any live multiplayer game.
 Replays prove the sim; live games additionally prove the network path, and
 the server compares checksums across *different* machines in real time.
 
-**Phase B3 — vs the official Linux release binary** (unmodified release
+**Phase B3: against the official Linux release binary** (unmodified release
 download, x86-64, running in a VM): both hosting directions, smoke games,
 full 1v1s to natural game end (f≈38,753 and f=18,172), and a 16-player
-8×AI 4v4 — all with zero sync errors.
+8×AI 4v4, all with zero sync errors.
 
-**Phase B4 — vs the official Windows release binary** (unmodified release,
+**Phase B4: against the official Windows release binary** (unmodified release,
 running natively on a separate x86-64 Windows machine, real LAN):
 
 | Stage | Result |
@@ -228,13 +228,13 @@ against an official Windows client.
   port ships AppleClang plus the gcc object swap (§2). Outside streflop,
   identical results rely on IEEE-754 semantics with `-ffp-contract=off`
   globally and no fast-math anywhere in synced code (the Metal shader
-  fast-math option affects only unsynced rendering — shaders never feed the
+  fast-math option affects only unsynced rendering: shaders never feed the
   simulation).
 - **Marathon headless re-simulations can end early on the game's Lua memory
   ceiling, not on sync.** The engine's Lua allocator budget (a game modrule,
   1.5 GB) is counted globally across synced and unsynced Lua; a flat-out
   re-simulation of a very long 8v8 with the full UI widget set loaded can
-  brush that ceiling and exit — with every frame up to that point still
+  brush that ceiling and exit, with every frame up to that point still
   checksum-verified, and at a different frame on each run (allocator/GC
   noise, not simulation state). Observed on this port only within ~1% of the
   end of the longest (92k-frame) demo; the same class of Lua memory pressure

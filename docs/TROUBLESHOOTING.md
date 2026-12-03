@@ -211,7 +211,8 @@ These stop or mislead a build or test run that nobody is watching.
   old binary in place, and a replay with nothing to compare proves nothing.
 - **What to do.** Check for the line each script prints on real success:
   `PREFLIGHT_OK`, `MESA_KK_STACK_OK`, `ENGINE_BUILD_OK`, `SYNCTEST_OK`,
-  `UNIT_TESTS_OK`, `GPU_SMOKE_OK`, `REPLAY_SYNC_OK`, `VISREG_OK`. The scripts
+  `UNIT_TESTS_OK`, `GPU_SMOKE_OK`, `REPLAY_SYNC_OK`, `VISREG_OK`,
+  `AI_SKIRMISH_OK`, `SANITIZE_REPLAY_OK`, `NONMAC_OK`. The scripts
   fail on purpose where a silent pass would mislead: `scripts/replay-check.sh`
   refuses a replay that carries no sync checksums and one recorded on a
   different engine version, and `scripts/build-engine.sh` checks the binaries
