@@ -169,24 +169,26 @@ contribution.
 
 ## Mesa Patches
 
-The nine files in `patches/mesa/`, against the pin in
-[VERSIONS.md](VERSIONS.md). None has been submitted to Mesa.
+The five files in `patches/mesa/`, against the pin in
+[VERSIONS.md](VERSIONS.md). The numbers are kept from the original series of
+nine, so they match the discussion in RecoilEngine #936. None has been
+submitted to Mesa.
 
 | Patch | Subject | Offer To Mesa? |
 |---|---|---|
-| 0001 | poly: barrier after reading the shared scratch pointer | yes |
-| 0002 | kosmickrisp: clear uploader bump state on release | yes |
-| 0003 | kosmickrisp: optionally zero-initialise device memory (`MESA_KK_ZERO_MEMORY`) | reworked on 2026-11-10 to be off by default; could be offered as an opt-in |
+| 0003 | kosmickrisp: optionally zero-initialise device memory (`MESA_KK_ZERO_MEMORY`) | no: tomjn notes it hides a Recoil bug (a texture sampled before it is rendered to); the engine turns it on until that read is found |
 | 0004 | kosmickrisp: log the loaded library path and version | no: for this bundle's own check |
-| 0005 | kosmickrisp: `fillModeNonSolid` through Metal triangle fill mode | only reworked: it maps point fill to lines and would fail conformance |
+| 0005 | kosmickrisp: `fillModeNonSolid` through Metal triangle fill mode | tomjn is filing it (wireframe with `glPolygonMode(GL_LINE)`) |
 | 0006 | zink: try `@rpath/libvulkan.1.dylib` first | no: specific to an app bundle |
-| 0007 | kosmickrisp: save and restore push-descriptor data and layout | yes |
-| 0008 | zink: keep `vertex_buffers_dirty` on an empty unbind | yes |
-| 0009 | kosmickrisp: reset the geometry heap once per frame | yes |
+| 0007 | kosmickrisp: save and restore push-descriptor data and layout | tomjn is filing it (uniforms lost after a blit) |
 
-Before any is sent: re-check it against Mesa main, rewrite its message by
-hand within 75 columns with no reference to this project or its tracker, and
-add the disclosure tag.
+Dropped on 2026-12-03 after tomjn's review in #936, each confirmed against
+the 26.3.1 source: 0001 (poly scratch barrier: `poly_work_group_first_true`
+already has a barrier before it writes scratch), 0002 (uploader bump state:
+`kk_reset_cmd_buffer_internal` already clears it), 0008 (zink
+`vertex_buffers_dirty`: no GL sequence reaches it) and 0009 (geometry heap
+reset: the barrier KosmicKrisp issues at the end of every encoder already
+orders it). The files are in git history.
 
 ## Before Approaching The Community
 
