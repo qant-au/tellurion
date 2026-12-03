@@ -75,24 +75,32 @@ machine. It prints `PREFLIGHT_OK` when nothing blocks a run.
 
 ## Running
 
-### The Engine Will Not Start Outside the App Bundle
+### The Engine Falls Back to the Software Renderer
 
-- **Symptom.** You start `build-engine/spring` by hand. It stops with a message
-  that the GPU driver failed to load and the game fell back to a software
-  renderer, or it finds no usable OpenGL at all.
-- **Cause.** The graphics stack is selected entirely by environment variables.
-  `packaging/launcher.sh` sets them: `EGL_PLATFORM=surfaceless`,
-  `VK_ICD_FILENAMES` and `VK_DRIVER_FILES` (the KosmicKrisp ICD file),
-  `GALLIUM_DRIVER=zink`, `MESA_LOADER_DRIVER_OVERRIDE=zink` and
-  `MESA_GL_VERSION_OVERRIDE=4.6`. Without them Mesa falls back to a software
-  renderer, which draws a correct picture at a few frames per second. The
-  engine refuses to continue in that state. The binary in `build-engine/` also
-  cannot find the bundled Vulkan loader, because that path only resolves inside
-  an app bundle.
+- **Symptom.** You start the engine. It stops with a message that the GPU
+  driver failed to load and the game fell back to a software renderer, or it
+  finds no usable OpenGL at all.
+- **Cause.** The graphics stack is selected by environment variables:
+  `EGL_PLATFORM=surfaceless`, `VK_ICD_FILENAMES` and `VK_DRIVER_FILES` (the
+  KosmicKrisp ICD file), `GALLIUM_DRIVER=zink`,
+  `MESA_LOADER_DRIVER_OVERRIDE=zink` and `MESA_GL_VERSION_OVERRIDE=4.6`.
+  `packaging/launcher.sh` exports them, and the engine sets the same defaults
+  itself when they are not exported (`SetDriverEnvironment` in
+  `rts/System/Platform/Mac/MacPresentBackend.mm`). An exported value always
+  wins. The engine looks for the ICD file in `../Resources/vulkan/icd.d/` (an
+  app bundle) and then in `vulkan/icd.d/` beside the binary (an engine folder;
+  `scripts/build-engine.sh` puts a link to the driver's file there). Without
+  the ICD file Mesa falls back to a software renderer, which draws a correct
+  picture at a few frames per second, and the engine refuses to continue.
 - **What to do.**
-  - Run the engine from a built app bundle (`make app`). The test scripts do
-    the same: `scripts/visreg.sh` plays the engine inside the last built bundle,
-    with the launcher's environment.
+  - Look for `[EGL] Vulkan driver file:` or `[EGL] no Vulkan driver file` in
+    `infolog.txt`. A wrong file named there usually means a stale
+    `VK_ICD_FILENAMES` in your shell.
+  - `build-engine/spring` finds the Vulkan loader through a build-tree rpath to
+    `deps/driver-deps/lib`. A binary built before that rpath was added needs
+    `scripts/build-engine.sh` again.
+  - The test scripts run the engine inside the last built bundle:
+    `scripts/visreg.sh` plays it with the launcher's environment.
   - To test the driver alone, run `scripts/gpu-smoke.sh`. It needs no window and
     prints `GPU_SMOKE_OK`.
   - To confirm which driver a run used, look for the line

@@ -33,6 +33,7 @@
 #include "Rendering/GlobalRendering.h"
 #include "System/Log/ILog.h"
 #include "System/Misc/SpringTime.h"
+#include "System/Platform/Misc.h"
 #include "System/TimeProfiler.h"
 
 // SPRING_MAC_DIAGNOSTICS compiles in the heavier macOS diagnostics (headless
@@ -339,6 +340,47 @@ int GpuCoreCount()
 	return cached;
 }
 
+// The driver stack (Mesa zink on KosmicKrisp) is selected by environment
+// variables. The app's launcher exports them; anything that starts the engine
+// directly (a game launcher, a test script, a person in a terminal) exports
+// nothing, and Mesa then falls back to its software renderer. So the engine
+// sets the same defaults itself. An exported value always wins: nothing here
+// overwrites.
+void SetDriverEnvironment()
+{
+	setenv("EGL_PLATFORM", "surfaceless", 0);
+	setenv("GALLIUM_DRIVER", "zink", 0);
+	setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 0);
+	setenv("MESA_GL_VERSION_OVERRIDE", "4.6", 0);
+
+	if (getenv("VK_ICD_FILENAMES") != nullptr || getenv("VK_DRIVER_FILES") != nullptr)
+		return;
+
+	// The ICD file, relative to the engine binary: in an app bundle it is in
+	// Contents/Resources, in an engine folder it sits beside the binary.
+	std::string exeDir = Platform::GetProcessExecutablePath();
+	if (!exeDir.empty() && exeDir.back() != '/')
+		exeDir += '/';
+
+	static constexpr const char* ICD_NAME = "kosmickrisp_mesa_icd.aarch64.json";
+	const std::string candidates[] = {
+		exeDir + "../Resources/vulkan/icd.d/" + ICD_NAME,
+		exeDir + "vulkan/icd.d/" + ICD_NAME,
+	};
+
+	for (const std::string& icd: candidates) {
+		if (access(icd.c_str(), R_OK) != 0)
+			continue;
+
+		setenv("VK_ICD_FILENAMES", icd.c_str(), 1);
+		setenv("VK_DRIVER_FILES", icd.c_str(), 1);
+		LOG("[EGL] Vulkan driver file: %s", icd.c_str());
+		return;
+	}
+
+	LOG_L(L_ERROR, "[EGL] no Vulkan driver file (VK_ICD_FILENAMES unset, and neither %s nor %s exists)", candidates[0].c_str(), candidates[1].c_str());
+}
+
 } // anonymous namespace
 
 
@@ -361,6 +403,7 @@ bool CreateContext(SDL_Window* window)
 	// is on unless the environment says otherwise: MESA_KK_ZERO_MEMORY=0 turns
 	// it off, to find such reads or to measure what the clear costs.
 	setenv("MESA_KK_ZERO_MEMORY", "1", 0);
+	SetDriverEnvironment();
 
 	MAC_DLOG("[EGL] eglGetDisplay(EGL_DEFAULT_DISPLAY)...\n");
 	eglDpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);

@@ -59,6 +59,11 @@ fi
 [ -n "${MESA_PREFIX:-}" ] && MESA_PREFIX_EXPLICIT=1 || MESA_PREFIX_EXPLICIT=""
 MESA_PREFIX="${MESA_PREFIX:-$DEPS/mesa-native}"
 MESA_LIBEGL="$MESA_PREFIX/lib/libEGL.dylib"
+# The Vulkan loader zink opens as @rpath/libvulkan.1.dylib (patches/mesa/0006).
+# The engine is given a build-tree rpath to it, so build-engine/spring can start
+# without the launcher's DYLD_FALLBACK_LIBRARY_PATH; release bundles strip every
+# non-bundle rpath at staging (packaging/release-build.sh).
+DRIVER_DEPS="${DRIVER_DEPS:-$DEPS/driver-deps}"
 # Homebrew build tools first: on a fresh Mac nothing below can run without them.
 "$BAR/scripts/install-build-deps.sh"
 # Ensure the graphics driver exists before building — so a single command builds
@@ -169,6 +174,7 @@ cmake --fresh -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache \
   -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache \
   -DSPRING_MAC_LIBEGL="$MESA_LIBEGL" \
+  -DCMAKE_BUILD_RPATH="$DRIVER_DEPS/lib" \
   -DSPRING_MAC_DIAGNOSTICS="$SPRING_MAC_DIAGNOSTICS" \
   -DOPENAL_SOFT_PREFIX="$SHARED_PREFIX"
 
@@ -195,6 +201,13 @@ if [ "${AI_TYPES:-NATIVE}" != "NONE" ]; then
   cp -R "$SRC/AI/Skirmish/NullAI/data/." "$BUILD/AI/Skirmish/NullAI/0.1/"
   cp "$BUILD/AI/Skirmish/NullAI/data/libSkirmishAI.dylib" "$BUILD/AI/Skirmish/NullAI/0.1/"
 fi
+
+# The driver's ICD file beside the engine, where the engine looks for it when
+# nothing exports VK_ICD_FILENAMES (MacPresentBackend.mm, SetDriverEnvironment).
+ICD_SRC="$MESA_PREFIX/share/vulkan/icd.d/kosmickrisp_mesa_icd.aarch64.json"
+test -f "$ICD_SRC" || { echo "FATAL: no KosmicKrisp ICD file at $ICD_SRC"; exit 1; }
+mkdir -p "$BUILD/vulkan/icd.d"
+ln -sf "$ICD_SRC" "$BUILD/vulkan/icd.d/kosmickrisp_mesa_icd.aarch64.json"
 
 # Fleet parity is achieved differently per streflop lane:
 #  - glibc-import lane (2025.06.24: dbl-64 is a compiled-in glibc 2.39 import,
