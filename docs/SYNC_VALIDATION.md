@@ -9,13 +9,15 @@ the simulation desyncs, at worst mid-game and for every player in the match.
 We assumed this port would break sync, and set out to prove that it did.
 This document describes exactly what was tested, how you can reproduce it,
 and what remains unproven. Every claim states its evidence, and every set of
-numbers states the engine version and build it was measured on: sections 1 to 4
-come from the original port at engine 2025.06.24 unless a subsection says
-otherwise, and 3a, 3b and 3c are this repository's own runs. Evidence from one
-engine version does not certify another (section 5). The rules this evidence
+numbers states the engine version and build it was measured on. The document
+is in two parts. Part One is this repository's own evidence, measured on the
+engine versions this tree has been based on. Part Two is inherited: it was
+measured by the original port on engine 2025.06.24 and has not been run again
+here. Evidence from one engine version does not certify another (section 6),
+so only Part One speaks for the current build. The rules this evidence
 is measured against are in `docs/DETERMINISM.md`.
 
-## How sync is measured (for non-engine-devs)
+## How Sync Is Measured (For Non-Engine-Devs)
 
 The engine computes a checksum of the synced simulation state every frame
 (`SyncChecker`). Recorded games (demos, `.sdfz`) embed the checksums the
@@ -26,7 +28,12 @@ any unit position, projectile, RNG draw, or economy value fails the run with
 a sync error. A full-length 8v8 demo is therefore a test with tens of
 thousands of consecutive per-frame assertions over the entire sim codebase.
 
-## 1. Floating-point foundation: streflop bit-exactness
+## Part One: This Repository's Evidence
+
+Measured on this tree, with the scripts in this tree. The newest engine
+version is the last subsection of section 3.
+
+### 1. Floating-Point Foundation: streflop Bit-Exactness
 
 The engine's synced math runs on streflop (ARM64/NEON support merged
 upstream in PR #2819). The cross-architecture test suite exercises 52,080
@@ -38,7 +45,8 @@ huge/tiny args) and compares bit patterns:
 - vs the committed x86_64-SSE reference: **47,852 / 47,852 bit-exact**
   (result-set hash `EA2881A4F127BF10`).
 - Same binary run natively (arm64) vs under Rosetta 2 (x86_64-SSE):
-  **52,080 / 52,080 bit-exact**.
+  **52,080 / 52,080 bit-exact**. This line is the original port's, on
+  2025.06.24; it has not been run again here.
 
 Reproduce: build `tools/sync-test` (in this tree) and run it against the
 committed references under `tools/sync-test/reference/`
@@ -51,7 +59,7 @@ single-precision functions are the only streflop libm functions the engine
 links, on macOS and on the x86 Linux build of the same tree
 (`scripts/check-dbl64-marker.sh`).
 
-## 2. Fleet libm parity: the hybrid streflop build
+### 2. Fleet libm Parity: The Hybrid streflop Build
 
 Linux/Windows release builds are compiled with gcc, which passes
 `-fsingle-precision-constant`, a gcc-only flag that demotes unsuffixed FP
@@ -83,18 +91,11 @@ What this does and does not show:
   on arm64), so the harness hashes every NaN as one pattern. Nothing in the
   engine calls either function on doubles.
 
-## 3. Full-game replay certification vs official recordings
+### 3. Full-Game Replays Against Fleet Recordings
 
-Demos recorded by **official builds** (public releases played by the live
-community) re-simulated on this port, every frame checksum-compared:
-
-| Demo | Frames | Result |
-|---|---|---|
-| Public replay matrix (6 demos, mixed maps/modes) | not recorded | 6/6 PASSED |
-| Iron Isle 8v8 (48 min) | 86,632 | PASSED, zero sync errors |
-| Rosetta 8v8 (53 min) | 87,936 | PASSED, zero sync errors |
-| All That Glitters 8v8 | 92,040 | PASSED, zero sync errors |
-| Final certification: public-release 8v8 | 66,589 | REPLAY_SYNC_OK, zero sync errors |
+Demos recorded by **official builds** (public games played by the live
+community on BAR's fleet), re-simulated on this tree with every frame
+checksum compared. One subsection per engine version.
 
 Reproduce: `scripts/replay-check.sh <demo.sdfz>` with the matching game and
 map content present. It prints `REPLAY_SYNC_OK` when the replay reaches its end
@@ -102,7 +103,7 @@ with no `[DESYNC WARNING]` line, and refuses a demo recorded on another engine
 version. The replay must have been recorded on the engine version being tested
 (`scripts/find-fleet-replays.py <version>` lists public ones).
 
-### 3a. Engine 2026.07.04, re-verified 2026-11-08 (this repository)
+#### 3a. Engine 2026.07.04, re-verified 2026-11-08 (this repository)
 
 Re-run on the current tree (PR #20 merged, SDL2 and minizip from source,
 macOS floor 27.0) with `scripts/replay-check.sh`, against public BAR replays
@@ -125,7 +126,7 @@ bit-exact with the fleet. Linux runs used upstream's own build image under
 emulation. Streflop: `scripts/run-synctest.sh` is BIT-EXACT against the x86
 SSE reference (47,852 common tests) and the NEON reference (52,080).
 
-### 3b. Engine 2026.09.02, verified 2026-11-10 (this repository, commit `eacc6c4937`)
+#### 3b. Engine 2026.09.02, verified 2026-11-10 (this repository, commit `eacc6c4937`)
 
 After merging upstream 2026.09.02 into the macOS layer, a public fleet replay
 recorded on 2026.09.02 (BAR's Engine Test channel) was re-simulated on the
@@ -153,12 +154,13 @@ At the first run, the same gates as 3a: libm parity 9/9, streflop BIT-EXACT agai
 (`scripts/check-nonmac.sh`), and the Linux unit tests give the same 29 of 30
 as macOS. Not done on this engine version: a full-length team game, a PvE
 game (Raptors, Scavengers), a run of the Windows binary, and any live
-multiplayer game. Section 4 below was measured on 2025.06.24.
+multiplayer game. The live games in section 5 are the original port's, on
+2025.06.24.
 
-### 3c. Engine 2026.09.03, verified 2026-11-17 (this repository, commit `4db8b41ab1`)
+#### 3c. Engine 2026.09.03, verified 2026-11-17 (this repository, commit `4db8b41ab1`)
 
 BAR production moved to 2026.09.03 on 2026-11-16, and it was merged the next
-day (tlr-066). Four upstream commits over 2026.09.02, one of them in synced
+day. Four upstream commits over 2026.09.02, one of them in synced
 code (#3759, the repeat-guard repair queue in `CommandAI`/`BuilderCAI`). Three
 public fleet replays recorded on 2026.09.03, found with
 `scripts/find-fleet-replays.py 2026.09.03` (game `test-31986-603f15d`, all
@@ -189,7 +191,28 @@ path. So it is left as upstream compiles it, listed in
 in `docs/PARITY.md`. Not done on this version: a PvE game (Raptors,
 Scavengers), a run of the Windows binary, any live multiplayer game.
 
-## 4. Live cross-platform multiplayer (the real thing)
+## Part Two: Inherited From The Original Port (Engine 2025.06.24)
+
+Measured by the original port's author on engine 2025.06.24, before this
+repository existed. None of it has been run again here, and the engine, the
+compiler pins and the driver have all changed since. It is kept because it is
+the only live cross-platform evidence there is, and because it shows what the
+same design was able to do. It does not certify the current build.
+
+### 4. Full-Game Replays (Original Port)
+
+Demos recorded by **official builds** (public releases played by the live
+community) re-simulated on the original port, every frame checksum-compared:
+
+| Demo | Frames | Result |
+|---|---|---|
+| Public replay matrix (6 demos, mixed maps/modes) | not recorded | 6/6 PASSED |
+| Iron Isle 8v8 (48 min) | 86,632 | PASSED, zero sync errors |
+| Rosetta 8v8 (53 min) | 87,936 | PASSED, zero sync errors |
+| All That Glitters 8v8 | 92,040 | PASSED, zero sync errors |
+| Final certification: public-release 8v8 | 66,589 | REPLAY_SYNC_OK, zero sync errors |
+
+### 5. Live Cross-Platform Multiplayer (Original Port)
 
 Replays prove the sim; live games additionally prove the network path, and
 the server compares checksums across *different* machines in real time.
@@ -214,18 +237,19 @@ running natively on a separate x86-64 Windows machine, real LAN):
 The 100,657-frame soak game is ~56 minutes of continuous live lockstep
 against an official Windows client.
 
-## 5. Honest limitations
+## 6. Limitations
 
 - **Replays exercise recorded content only.** Code paths no recorded game
-  hits are not covered by §3. The live matrix (§4) and PvE modes broaden
-  this, but coverage is necessarily of what was played.
+  hits are not covered by sections 3 and 4. The live matrix (section 5) and
+  PvE modes broaden this, but coverage is necessarily of what was played, and
+  no PvE game or live game has been run on this repository's builds.
 - **Every engine or game-version bump requires re-validation.** These
   results certify this exact engine tree and driver stack. The gate suite
   (streflop sync-test, libm hashes, replay re-simulation) reruns per
   release, and any compiler or flag change triggers the full-length replay
   certification again.
 - **Compiler risk is managed, not eliminated.** The fleet ships gcc; this
-  port ships AppleClang plus the gcc object swap (§2). Outside streflop,
+  port ships AppleClang plus the gcc object swap (section 2). Outside streflop,
   identical results rely on IEEE-754 semantics with `-ffp-contract=off`
   globally and no fast-math anywhere in synced code (the Metal shader
   fast-math option affects only unsynced rendering: shaders never feed the
@@ -239,7 +263,8 @@ against an official Windows client.
   noise, not simulation state). Observed on this port only within ~1% of the
   end of the longest (92k-frame) demo; the same class of Lua memory pressure
   is visible on official binaries in long headless runs. Live games are
-  unaffected (our longest live soak game ran 100,657 frames).
+  unaffected (the original port's longest live soak game ran 100,657 frames).
+  This observation is the original port's, on 2025.06.24.
 - **A NaN in synced state would desync a Mac.** An invalid operation
   produces a NaN with the sign bit set on x86 and clear on arm64, and the
   checksums cover the raw bits. No replay run here has produced one, and

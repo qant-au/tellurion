@@ -2,8 +2,9 @@
 
 The `LICENSE` file in this repository is the verbatim text of the GNU General
 Public License, version 2. What follows is the license statement and the
-third-party notices of the upstream engine, unchanged from the `LICENSE` file
-of the upstream release this repository is based on.
+third-party notices of the upstream engine, taken from the `LICENSE` file
+of the upstream release this repository is based on. The only change is the
+authors link, which points at the `AUTHORS` file in this repository.
 
 ## LICENSE
 
@@ -21,7 +22,7 @@ For details about the licenses,
 see [GNU GPL v2 (gpl-2.0.txt)](gpl-2.0.html)
 and [v3 (gpl-3.0.txt)](gpl-3.0.html).
 
-For a list of authors of this software, see [AUTHORS](AUTHORS.html).
+For a list of authors of this software, see [AUTHORS](AUTHORS).
 
 ## Third Parties
 

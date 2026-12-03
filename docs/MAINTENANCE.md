@@ -27,10 +27,10 @@ stays mechanical:
 ## Where The Repository Stands
 
 - **Base:** the upstream release tag named in [VERSIONS.md](VERSIONS.md). It
-  was merged on 2026-11-17 (commit `ebc076a531`, 2026.09.03, tlr-066). It is
+  was merged on 2026-11-17 (commit `ebc076a531`, 2026.09.03). It is
   BAR's production engine since 2026-11-16; Engine Test moved to 2026.11.02 the
   same day and was on 2026.11.06 when read on 2026-12-04. (2026.09.02 was merged on 2026-11-09, `c3f400b6cd`, ahead of
-  production by decision: releases target the engine BAR is moving to.) Measure which engine each BAR setup runs; do not assume:
+  production by a one-off decision.) Measure which engine each BAR setup runs; do not assume:
   [BYAR-Chobby `dist_cfg/config.json`](https://github.com/beyond-all-reason/BYAR-Chobby/blob/master/dist_cfg/config.json)
   (`manual-linux` and `manual-win` are production, the `*-test-engine`
   entries are the next engine).
@@ -51,7 +51,11 @@ stays mechanical:
 
 ## Merging A New Upstream Release
 
-Do this when BAR's Engine Test channel moves to a new engine version `NEW`.
+Do this when BAR's **production** engine moves to a new version `NEW`: the
+base of `main` is the engine BAR's production servers run. An Engine Test
+engine is merged ahead of production only by a maintainer's decision for that
+one version (it was made once, for 2026.09.02). Engine Test moves often, and a
+build on it cannot share a game with production clients.
 
 1. **Fetch and merge the tag.**
 
@@ -74,7 +78,8 @@ Do this when BAR's Engine Test channel moves to a new engine version `NEW`.
    [Submodule Forks](#submodule-forks).
 3. **Update the BYAR-Chobby pin.** `SHIP_CHOBBY_COMMIT` in
    `packaging/ship-config.sh` names the BYAR-Chobby commit whose launcher
-   configuration the app ships. Move it to a commit that lists `NEW`.
+   configuration the app ships. Move it to a commit that lists `NEW` as the
+   production engine.
 4. **Build and run every test** in [BUILDING.md](BUILDING.md):
    `make engine`, `scripts/run-synctest.sh`, `scripts/run-unit-tests.sh`,
    `make test`. The libm and streflop references are regenerated only if the
