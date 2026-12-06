@@ -18,6 +18,20 @@
 # its normal build, and it refuses that folder if ENGINE_BUILD names it. A
 # diagnostics build is for measuring on this machine, never for release.
 # Env equivalents: WITH_SYNCTEST=1 WITH_VISREG=1 MAC_DIAGNOSTICS=1.
+#
+# Experimental optimised builds (docs/PERFORMANCE.md, "A Profile-Guided,
+# Link-Time Optimised Build"). Off by default, environment only, so that
+# packaging/release-build.sh passes them through. Each refuses build-engine/
+# (name another folder with ENGINE_BUILD) and turns ccache off.
+#   ENGINE_LTO=1            ThinLTO (-flto=thin). streflop stays native
+#                           (-fno-lto, rts/lib/CMakeLists.txt).
+#   ENGINE_PGO=generate     instrumented build; run it with
+#                           LLVM_PROFILE_FILE=<dir>/%m-%p.profraw, then
+#                           xcrun llvm-profdata merge -o <file.profdata> <dir>/*.profraw
+#   ENGINE_PGO=use ENGINE_PGO_PROFILE=<file.profdata>
+#                           optimise with that profile. Code the training never
+#                           ran keeps normal -O3 (no cold or size demotion).
+# The determinism rules in docs/DETERMINISM.md apply to these builds in full.
 set -euo pipefail
 
 WITH_SYNCTEST="${WITH_SYNCTEST:-0}"
@@ -51,6 +65,41 @@ if [ "$MAC_DIAGNOSTICS" = 1 ]; then
 else
   BUILD="${ENGINE_BUILD:-$BAR/build-engine}"
   SPRING_MAC_DIAGNOSTICS=OFF
+fi
+
+# Experimental optimised builds (see the header). OPT_CFLAGS go to every
+# language, OPT_LDFLAGS to every link.
+ENGINE_LTO="${ENGINE_LTO:-0}"
+ENGINE_PGO="${ENGINE_PGO:-}"
+OPT_CFLAGS=""
+OPT_LDFLAGS=""
+if [ "$ENGINE_LTO" = 1 ] || [ -n "$ENGINE_PGO" ]; then
+  if [ "$BUILD" = "$BAR/build-engine" ]; then
+    echo "FATAL: an ENGINE_LTO/ENGINE_PGO build may not go into $BUILD, the folder the app is packaged from." >&2
+    echo "  Name another folder with ENGINE_BUILD." >&2
+    exit 1
+  fi
+  if [ "$ENGINE_LTO" = 1 ]; then
+    OPT_CFLAGS="$OPT_CFLAGS -flto=thin"
+    OPT_LDFLAGS="$OPT_LDFLAGS -flto=thin -Wl,-cache_path_lto,$BUILD/lto-cache"
+  fi
+  case "$ENGINE_PGO" in
+    "") ;;
+    generate)
+      OPT_CFLAGS="$OPT_CFLAGS -fprofile-generate -fprofile-update=atomic"
+      OPT_LDFLAGS="$OPT_LDFLAGS -fprofile-generate";;
+    use)
+      [ -f "${ENGINE_PGO_PROFILE:-}" ] || { echo "FATAL: ENGINE_PGO=use needs ENGINE_PGO_PROFILE=<file.profdata> (got '${ENGINE_PGO_PROFILE:-}')" >&2; exit 1; }
+      ENGINE_PGO_PROFILE="$(cd "$(dirname "$ENGINE_PGO_PROFILE")" && pwd -P)/$(basename "$ENGINE_PGO_PROFILE")"
+      case "$ENGINE_PGO_PROFILE" in *" "*) echo "FATAL: the profile path contains a space: $ENGINE_PGO_PROFILE" >&2; exit 1;; esac
+      OPT_CFLAGS="$OPT_CFLAGS -fprofile-use=$ENGINE_PGO_PROFILE -Wno-profile-instr-unprofiled -Wno-profile-instr-out-of-date -mllvm -pgo-cold-func-opt=default -mllvm -pgso=false"
+      OPT_LDFLAGS="$OPT_LDFLAGS -fprofile-use=$ENGINE_PGO_PROFILE -Wl,-mllvm,-pgso=false";;
+    *) echo "FATAL: ENGINE_PGO must be generate or use (got '$ENGINE_PGO')" >&2; exit 1;;
+  esac
+  export CCACHE_DISABLE=1
+  echo "optimised build: ENGINE_LTO=$ENGINE_LTO ENGINE_PGO=${ENGINE_PGO:-none} into $BUILD"
+  echo "  compile:$OPT_CFLAGS"
+  echo "  link:   $OPT_LDFLAGS"
 fi
 
 # MESA_PREFIX: which driver install the engine links against (absolute
@@ -162,10 +211,13 @@ cmake --fresh -S "$SRC" -B "$BUILD" -G Ninja \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
   -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
   -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
-  -DCMAKE_C_FLAGS="$PREFIX_MAP" \
-  -DCMAKE_CXX_FLAGS="$PREFIX_MAP" \
-  -DCMAKE_OBJC_FLAGS="$PREFIX_MAP" \
-  -DCMAKE_OBJCXX_FLAGS="$PREFIX_MAP" \
+  -DCMAKE_C_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
+  -DCMAKE_CXX_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
+  -DCMAKE_OBJC_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
+  -DCMAKE_OBJCXX_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
+  -DCMAKE_EXE_LINKER_FLAGS="$OPT_LDFLAGS" \
+  -DCMAKE_SHARED_LINKER_FLAGS="$OPT_LDFLAGS" \
+  -DCMAKE_MODULE_LINKER_FLAGS="$OPT_LDFLAGS" \
   -DAI_TYPES="${AI_TYPES:-NATIVE}" -DAI_EXCLUDE_REGEX="CppTestAI" \
   -DUSERDOCS_PLAIN=ON \
   -DVERSION_ADDITIONAL="$PORT_MARK" \

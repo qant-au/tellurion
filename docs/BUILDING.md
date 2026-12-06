@@ -296,6 +296,8 @@ are ignored, and the launcher finds its tools on the system path only.
 | `AI_TYPES` | `build-engine.sh` | Which AI interfaces to build (default `NATIVE`). |
 | `WITH_SYNCTEST=1`, `WITH_VISREG=1` | `build-engine.sh` | Same as `--with-synctest`, `--with-visreg`. |
 | `MAC_DIAGNOSTICS=1` | `build-engine.sh` | Same as `--mac-diagnostics`: a diagnostics build (`-DSPRING_MAC_DIAGNOSTICS=ON`) in `build-engine-diag/`. It refuses `build-engine/`, the folder the app is packaged from. For measuring on the build machine, never for release. |
+| `ENGINE_LTO=1` | `build-engine.sh`, `release-build.sh` | Experimental ThinLTO build (`-flto=thin`); streflop stays native. Needs `ENGINE_BUILD` set to a folder other than `build-engine/`, and turns ccache off. See [PERFORMANCE.md](PERFORMANCE.md#a-profile-guided-link-time-optimised-build). Not for release. |
+| `ENGINE_PGO=generate`, `ENGINE_PGO=use` with `ENGINE_PGO_PROFILE=<file.profdata>` | `build-engine.sh`, `release-build.sh` | Experimental profile-guided build: `generate` makes an instrumented engine that writes to `LLVM_PROFILE_FILE`, and `use` optimises with the merged profile. Same folder and ccache rules as `ENGINE_LTO`. Not for release. |
 | `MESA_PREFIX`, `MESA_SRC`, `MESA_PATCH_DIR`, `MESA_FORCE_REBUILD=1` | `build-mesa-kk.sh` | Driver install prefix, source checkout, patch folder, and a forced rebuild. |
 | `DRIVER_DEPS_FORCE=1`, `STATIC_LIBS_FORCE=1`, `SHARED_LIBS_FORCE=1` | the dependency build scripts | Rebuild that dependency set even when its stamp matches. |
 | `JOBS` | `check-nonmac.sh` | Parallel build jobs in Docker. |
