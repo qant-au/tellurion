@@ -712,7 +712,12 @@ On 2026-12-06 both were built as an experiment, beside the shipped build and
 not in place of it. `scripts/build-engine.sh` takes `ENGINE_LTO=1` (ThinLTO)
 and `ENGINE_PGO=generate|use` for this ([BUILDING.md](BUILDING.md)). streflop
 stays out of LTO (`-fno-lto` in `rts/lib/CMakeLists.txt`), so the
-sync-critical libm objects are the same as in a normal build.
+sync-critical libm objects are the same as in a normal build. The two AI
+wrapper archives the app ships for AI developers stay out of LTO as well
+(`CMakeLists.txt`), because an LTO archive is bitcode with absolute source
+paths in it. A test app was packaged from the build with
+`packaging/release-build.sh` into `build-pgo-app/`. It is ad-hoc signed and
+not for distribution.
 
 Training used three runs of the instrumented engine, on public BAR games
 recorded on 2026.09.03 (BAR test-32159-bd98fc0). Two were headless replays at

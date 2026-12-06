@@ -683,6 +683,18 @@ endif()
 
 if    (NOT "${AI_TYPES}" STREQUAL "NONE")
 	add_subdirectory(AI)
+	if (APPLE)
+		# The macOS app ships these two archives for AI developers. Keep them
+		# native objects even when the engine builds with -flto=thin
+		# (scripts/build-engine.sh ENGINE_LTO=1): an LTO archive is bitcode that
+		# only this compiler can link, and it embeds absolute source paths.
+		# Harmless no-op when LTO is off.
+		foreach (_ai_archive CUtils Cpp-AIWrapper)
+			if (TARGET ${_ai_archive})
+				target_compile_options(${_ai_archive} PRIVATE -fno-lto)
+			endif ()
+		endforeach ()
+	endif (APPLE)
 endif (NOT "${AI_TYPES}" STREQUAL "NONE")
 
 # As tools/unitsync/ depends on sources from here, we add this one first
