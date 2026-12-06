@@ -9,7 +9,10 @@ times. The engine does something that costs nothing on a native OpenGL driver
 and costs a lot on a translation stack. The fixes change how the stack is fed.
 They do not change what is drawn.
 
-Nothing here touches the simulation. Rendering and presentation are unsynced.
+Nothing here changes the simulation. Rendering and presentation are unsynced.
+Three items under [Open Work](#open-work) are about how fast the simulation
+runs on the CPU. They would change how the engine is compiled or measured,
+never what it computes, and they are bound by the rules in DETERMINISM.md.
 Determinism is covered in [DETERMINISM.md](DETERMINISM.md) and
 [SYNC_VALIDATION.md](SYNC_VALIDATION.md). Version pins for the engine and the
 driver are in [VERSIONS.md](VERSIONS.md).
@@ -417,6 +420,11 @@ They are in the order of what they were expected to be worth. Four of them
 were tested on 2026-11-18 and 2026-11-19, and each of those says what was
 found and what is left. The other two have not been measured.
 
+Three more come from a read of upstream discussion #3386 on 2026-12-06, after
+a tester pointed at it from BAR issue #936. They are the last three sections,
+and none of them has been tried yet. See
+[A Profile-Guided, Link-Time Optimised Build](#a-profile-guided-link-time-optimised-build).
+
 ### The Test Runs of November 2026
 
 The tests were live games on an M3 Ultra (macOS 27.2, engine 2026.09.03, Mesa
@@ -661,9 +669,72 @@ no macOS window platform.
 
 In large late-game battles the limit is the simulation and game Lua on the
 main thread. That is a property of the engine, not of the graphics stack.
+The three sections at the end of this page are the ways to make that faster
+without changing the engine's code.
 
 ### The Cost of Restart on List Topologies in KosmicKrisp
 
 The driver advertises the feature and pays for it with a compute pass per
 draw. Whether it should is a question for upstream, see
 [UPSTREAM.md](UPSTREAM.md).
+
+### A Profile-Guided, Link-Time Optimised Build
+
+Source: https://github.com/beyond-all-reason/RecoilEngine/discussions/3518,
+linked from the handover in
+https://github.com/beyond-all-reason/RecoilEngine/discussions/3386#discussioncomment-20099654.
+
+A profile-guided build (PGO) is compiled twice. The first build records which
+code runs most while it replays games, and the second is optimised with that
+record. A link-time optimised build (LTO) lets the compiler optimise across
+source files. Neither changes the source. In #3518 a PGO and LTO build of
+Recoil replayed 20 to 23% faster on Windows and cut simulation time per frame
+by 12% on Linux, and a BAR 8v8 replay ran 6% faster. Every build kept the
+same sync checksums as a normal build. In comment 20013252 on #3518, pZetan
+reports a further 18% from a CPU-specific target, a newer mimalloc and large
+pages on Windows.
+
+This build has neither. `LTO` is off in `build-engine/CMakeCache.txt`, and
+nothing is profiled. Upstream's `LTO` option only adds `-flto`. The fixes to
+it in https://github.com/beyond-all-reason/RecoilEngine/pull/3465 were for GCC
+and MinGW, and that PR was closed unmerged on 2026-11-02. AppleClang has its
+own PGO tools (`-fprofile-generate`, `llvm-profdata`).
+
+[DETERMINISM.md](DETERMINISM.md) allows a change of compiler flags "only with
+a reason, and never to make something faster", so building this way needs a
+decision first. A build that tries it must keep `-ffp-contract=off`, and must
+pass the streflop sync test, the libm parity gate (with the gcc object swap
+intact) and the replay check on fleet demos.
+
+### Compiling for Apple Silicon
+
+Source: comment 20013252 on
+https://github.com/beyond-all-reason/RecoilEngine/discussions/3518, where the
+fastest Windows build targets one processor family (`-march=znver5`).
+
+This build targets generic Arm (`-march=armv8-a+simd`, from
+`CMakeLists.txt`). Tellurion needs macOS 26, so every Mac that runs it has an
+M1 or later, and one target such as `-mcpu=apple-m1` would cover every
+player. The gain on Arm is expected to be smaller than pZetan's on x86. The
+same determinism rule applies, and it is best measured together with the
+profile-guided build.
+
+### A Benchmark for the Simulation
+
+Source: https://github.com/beyond-all-reason/RecoilEngine/discussions/3386,
+which points at pZetan's BAR-Benchmark-Type2
+(https://github.com/pZetan/BAR-Benchmark-Type2), and the method in
+https://github.com/beyond-all-reason/RecoilEngine/discussions/3518.
+
+Every measurement on this page is of the graphics path. There is no figure for
+the simulation, which [Late-Game Frame Rate](#late-game-frame-rate) names as
+the limit. BAR-Benchmark-Type2 makes an ordinary replay of a game of about
+32,000 units that plays on an unmodified engine and BAR. #3518 measures by
+replaying headless at maximum speed and timing the simulation per frame.
+`scripts/replay-check.sh` already replays headless at a set speed.
+
+A replay plays only on the engine version that recorded it, so the benchmark
+has to be recorded on the current engine, 2026.09.03. It would give a Mac
+baseline, the yardstick for the two builds above, and a way to check what
+upstream's performance work is worth when the next production engine is
+merged.
