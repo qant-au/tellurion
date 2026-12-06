@@ -421,8 +421,8 @@ were tested on 2026-11-18 and 2026-11-19, and each of those says what was
 found and what is left. The other two have not been measured.
 
 Three more come from a read of upstream discussion #3386 on 2026-12-06, after
-a tester pointed at it from BAR issue #936. They are the last three sections,
-and none of them has been tried yet. See
+a tester pointed at it from BAR issue #936. They are the last three sections.
+The first was tried on 2026-12-06; the other two have not been tried. See
 [A Profile-Guided, Link-Time Optimised Build](#a-profile-guided-link-time-optimised-build).
 
 ### The Test Runs of November 2026
@@ -694,8 +694,8 @@ same sync checksums as a normal build. In comment 20013252 on #3518, pZetan
 reports a further 18% from a CPU-specific target, a newer mimalloc and large
 pages on Windows.
 
-This build has neither. `LTO` is off in `build-engine/CMakeCache.txt`, and
-nothing is profiled. Upstream's `LTO` option only adds `-flto`. The fixes to
+The shipped build has neither. `LTO` is off in `build-engine/CMakeCache.txt`,
+and nothing is profiled. Upstream's `LTO` option only adds `-flto`. The fixes to
 it in https://github.com/beyond-all-reason/RecoilEngine/pull/3465 were for GCC
 and MinGW, and that PR was closed unmerged on 2026-11-02. AppleClang has its
 own PGO tools (`-fprofile-generate`, `llvm-profdata`).
@@ -705,6 +705,58 @@ a reason, and never to make something faster", so building this way needs a
 decision first. A build that tries it must keep `-ffp-contract=off`, and must
 pass the streflop sync test, the libm parity gate (with the gcc object swap
 intact) and the replay check on fleet demos.
+
+#### The Experiment of December 2026
+
+On 2026-12-06 both were built as an experiment, beside the shipped build and
+not in place of it. `scripts/build-engine.sh` takes `ENGINE_LTO=1` (ThinLTO)
+and `ENGINE_PGO=generate|use` for this ([BUILDING.md](BUILDING.md)). streflop
+stays out of LTO (`-fno-lto` in `rts/lib/CMakeLists.txt`), so the
+sync-critical libm objects are the same as in a normal build.
+
+Training used three runs of the instrumented engine, on public BAR games
+recorded on 2026.09.03 (BAR test-32159-bd98fc0). Two were headless replays at
+full speed: Cells 1.2 (5v5) and Aethermoor Creek 1.0 (2v3). The third was
+about 21,000 frames of the Aethermoor Creek replay in a window at 2x, so that
+drawing, unsynced Lua and widgets are in the profile too. Code the training
+never ran keeps the normal `-O3` (`-pgo-cold-func-opt=default`, `-pgso=false`).
+Counting profile updates atomically made the instrumented engine replay at
+about half real time, so the counters are plain.
+
+Every check passed on both new builds:
+
+- The libm parity gate (21 of 21) and the streflop sync test (bit-exact against
+  x86-64 SSE and arm64 NEON).
+- `scripts/replay-check.sh` on five fleet replays with 0 desyncs: Supreme
+  Isthmus v2.1 (8v8), Flats and Forests v2.2 (8v8), Cells 1.2, Aethermoor Creek
+  1.0 and Heartbreak Hill v4.0.1. The baseline build passed the same five.
+- No fused multiply-add instruction in engine code. LTO raises the count in
+  the binary from 150 to 461, and every one of the extra instructions is in
+  lunasvg and plutovg, the SVG libraries behind the interface, which have them
+  in the normal build too.
+
+The timing was three rounds of the two 8v8 replays, each round running the
+three builds in turn. Neither replay was used in training. Each run was a
+headless replay at full speed on an M3 Ultra (macOS 27.2.1), timed from
+frame 0 to the end of the game in the engine's log:
+
+| Replay | Baseline | LTO | PGO and LTO |
+|---|---|---|---|
+| Flats and Forests v2.2, 41,045 frames | 5.03 ms/frame (4.81 to 5.17) | 4.95 (−1.5%) | 4.52 (−10.0%) |
+| Supreme Isthmus v2.1, 47,251 frames | 4.91 ms/frame (4.86 to 4.99) | 4.71 (−4.0%) | 4.19 (−14.7%) |
+
+LTO on its own is inside the spread between runs on one replay and just
+outside it on the other. With the profile as well, the slowest run of the
+optimised build is faster than the fastest run of the baseline on both
+replays. That matches what #3518 measured on Linux.
+
+What is left:
+
+- A 3v3 played on the optimised build, as a check that it plays normally.
+- A decision on [DETERMINISM.md](DETERMINISM.md): the rule as written forbids
+  shipping this.
+- If it ships, the profile has to be trained again for every engine version
+  merged, and the release build has to make it. Neither is set up.
 
 ### Compiling for Apple Silicon
 
