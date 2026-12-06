@@ -86,7 +86,7 @@ if [ "$ENGINE_LTO" = 1 ] || [ -n "$ENGINE_PGO" ]; then
   case "$ENGINE_PGO" in
     "") ;;
     generate)
-      OPT_CFLAGS="$OPT_CFLAGS -fprofile-generate -fprofile-update=atomic"
+      OPT_CFLAGS="$OPT_CFLAGS -fprofile-generate"
       OPT_LDFLAGS="$OPT_LDFLAGS -fprofile-generate";;
     use)
       [ -f "${ENGINE_PGO_PROFILE:-}" ] || { echo "FATAL: ENGINE_PGO=use needs ENGINE_PGO_PROFILE=<file.profdata> (got '${ENGINE_PGO_PROFILE:-}')" >&2; exit 1; }
