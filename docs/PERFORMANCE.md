@@ -755,9 +755,29 @@ outside it on the other. With the profile as well, the slowest run of the
 optimised build is faster than the fastest run of the baseline on both
 replays. That matches what #3518 measured on Linux.
 
+The 3v3 check, played on the same day on a test app built from the optimised
+engine: the same Koom Valley game as runs 1 and 2 of December 5 (Legion, three
+easy BARb on each side, windowed). It played 109,272 frames (60.7 minutes) to
+the end of the game and exited normally, with no desync, no crash and no new
+error in the log. The two earlier games are beside it, counted over each whole
+game from frame 0:
+
+| Run | Frames | Over 20 ms | Over 100 ms | Over 250 ms | Longest | Footprint, peak |
+|---|---|---|---|---|---|---|
+| December 5, run 1 | 143,437 | 885 | 1 | 1 | 415 ms | 27 GB |
+| December 5, run 2 | 113,429 | 759 | 2 | 2 | 387 ms | 20 GB |
+| Optimised build | 109,272 | 540 | 29 | 13 | 1,568 ms | 18 GB |
+
+Fewer frames went over 20 ms, but far more went over 100 ms. Every one of
+those long frames was spent waiting on the GPU's fence in the present
+(`MacFenceWait`), with the simulation at about 5 ms; 11 of them came in the
+first 40 seconds of play and the rest in clusters at 12, 13 and 16 minutes.
+The optimised build changes only the engine's CPU code, not the driver or the
+GPU work, so one game cannot say whether the build caused them. A second game
+on each build would.
+
 What is left:
 
-- A 3v3 played on the optimised build, as a check that it plays normally.
 - A decision on [DETERMINISM.md](DETERMINISM.md): the rule as written forbids
   shipping this.
 - If it ships, the profile has to be trained again for every engine version
