@@ -249,7 +249,8 @@ against an official Windows client.
   release, and any compiler or flag change triggers the full-length replay
   certification again.
 - **Compiler risk is managed, not eliminated.** The fleet ships gcc; this
-  port ships AppleClang plus the gcc object swap (section 2). Outside streflop,
+  port ships gcc 15 too since 2026-12-21 (AppleClang plus the gcc object swap,
+  section 2, before that, and still with `ENGINE_COMPILER=clang`). Outside streflop,
   identical results rely on IEEE-754 semantics with `-ffp-contract=off`
   globally and no fast-math anywhere in synced code (the Metal shader
   fast-math option affects only unsynced rendering: shaders never feed the

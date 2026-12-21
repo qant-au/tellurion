@@ -24,8 +24,8 @@ machine. It prints `PREFLIGHT_OK` when nothing blocks a run.
   (`scripts/gcc-dbl64-swap.sh`), links `spring` and `spring-headless` again
   against them, checks each binary (`scripts/check-dbl64-marker.sh`), and runs
   the libm parity gate against the reference hashes in `testkit/libm-refs/`.
-  A plain `ninja` run does none of that, and it rebuilds the swapped objects
-  with clang. Nothing fails and nothing warns you. The result is an engine
+  A plain `ninja` run does none of that, and in a clang build
+  (`ENGINE_COMPILER=clang`) it rebuilds the swapped objects with clang. Nothing fails and nothing warns you. The result is an engine
   that nothing ties to the maths library the Windows and Linux builds use.
 - **What to do.** Always build through the script, never with `ninja` directly:
 

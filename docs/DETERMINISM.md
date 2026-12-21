@@ -6,7 +6,9 @@ compute bit-identical results for every operation in the simulation. One
 differing bit is a desync, for every player in the match.
 
 Upstream builds the engine with gcc for x86. This repository builds it with
-AppleClang for arm64. This page states what has to hold for the two to agree,
+gcc 15 for arm64 (since 2026-12-21, tlr-071); only the Objective-C++ platform
+files go through AppleClang, and they hold no synced code.
+`ENGINE_COMPILER=clang` still gives the earlier all-AppleClang build. This page states what has to hold for the two to agree,
 what in this repository may change, and what evidence each kind of change
 needs. The evidence itself is in [SYNC_VALIDATION.md](SYNC_VALIDATION.md).
 
@@ -23,16 +25,18 @@ None of it may regress.
 | No `-ffast-math` and no `-Ofast` anywhere in engine code. | the CMake configuration | review |
 | SSE intrinsics in engine code go through sse2neon with its `SSE2NEON_PRECISE_*` options left off, as upstream has them. | `rts/lib/sse2neon` (the upstream submodule) | the replay check |
 | The streflop float functions give the same bits as the x86 SSE build. | streflop | `scripts/run-synctest.sh`: bit-exact against the committed x86 SSE reference and the committed NEON reference |
-| The double-precision libm functions give the same bits as the fleet's gcc build. The fleet compiles them with gcc's `-fsingle-precision-constant`, which clang does not have, so the build recompiles those objects with gcc and swaps them into the streflop archive. | `scripts/gcc-dbl64-swap.sh`, called by `scripts/build-engine.sh` | the libm parity gate in `scripts/build-engine.sh`, and `scripts/check-dbl64-marker.sh` on the built binaries |
+| The double-precision libm functions give the same bits as the fleet's gcc build. The fleet compiles them with gcc's `-fsingle-precision-constant`. The gcc build gets it the same way; a clang build (`ENGINE_COMPILER=clang`) cannot, since clang does not have the flag, so it recompiles those objects with gcc and swaps them into the streflop archive. | `scripts/build-engine.sh`; `scripts/gcc-dbl64-swap.sh` in a clang build | the libm parity gate in `scripts/build-engine.sh`, and `scripts/check-dbl64-marker.sh` on the built binaries |
 
 Two facts about the last row, measured on the current engine version. No
 engine binary links a double-precision libm function today, on macOS or in
 the x86 Linux build of the same tree: play runs on the float functions only.
-The swap is kept as a guard, so that a double function linked in future comes
-from the gcc objects, and the build fails if it does not.
+In a clang build the swap is kept as a guard, so that a double function
+linked in future comes from the gcc objects, and the build fails if it does
+not.
 
 Always build through `scripts/build-engine.sh` or `make`. A bare `ninja` in
-the build folder relinks without the swap and runs none of the checks.
+the build folder runs none of the checks (and in a clang build relinks
+without the swap).
 
 ## What May Change, And The Evidence It Needs
 
@@ -95,8 +99,12 @@ on that newer engine.
   the compiler where streflop is used. Everything else that is synced relies
   on IEEE 754 and identical operation order. For a desync with no obvious
   cause, suspect undefined behaviour or order-of-evaluation differences
-  between gcc and clang first, and check whether the same demo desyncs on a
-  clang-built Linux engine, which separates the compiler from the platform.
+  between compilers first. This is why the engine is built with gcc, as the
+  fleet's is: in RecoilEngine #3880 a signed-overflow sentinel gave a
+  different result under clang than under gcc on the same arm64 code, and
+  tomjn's advice in #936 is not to build the sim with clang.
+  `ENGINE_COMPILER=clang` gives a clang build of the same tree to compare
+  against.
 
 ## Finding A Desync
 
