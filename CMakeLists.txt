@@ -12,6 +12,47 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_MODULES_SPRING}/OverrideFlags.cmake"
 
 project(Spring)
 
+# Objective-C / Objective-C++ are needed for some macOS platform integration
+# (e.g. Metal presentation glue in the renderer). GCC on macOS cannot target
+# Apple's Objective-C runtime, so when the engine is built with GCC we route
+# .m / .mm sources to clang while everything else keeps building with GCC.
+# CMake selects the compiler per source language (.m -> OBJC, .mm -> OBJCXX)
+# and links libc++ for such targets automatically, so no per-file or
+# per-target handling is required. Objective-C sources used this way must keep
+# an extern "C" boundary: clang compiles them against libc++, so no C++
+# standard-library types may cross to the libstdc++ side of the engine.
+# (tomjn, RecoilEngine PR #3073, unmerged.) It sits before PreferStaticLibs:
+# with PREFER_STATIC_LIBS that adds -static-libgcc to the link flags, which
+# clang rejects, so enabling OBJC after it fails CMake's compiler check.
+if    (APPLE)
+	if    (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		find_program(OBJC_CLANG   NAMES clang)
+		find_program(OBJCXX_CLANG NAMES clang++)
+		if    (NOT OBJC_CLANG OR NOT OBJCXX_CLANG)
+			message(FATAL_ERROR "Building on macOS with GCC requires clang/clang++ for Objective-C sources, but they were not found")
+		endif ()
+		set(CMAKE_OBJC_COMPILER   "${OBJC_CLANG}")
+		set(CMAKE_OBJCXX_COMPILER "${OBJCXX_CLANG}")
+		message(STATUS "macOS: compiling Objective-C/C++ with clang (${OBJCXX_CLANG}); C/C++ use ${CMAKE_CXX_COMPILER}")
+	endif ()
+	enable_language(OBJC)
+	enable_language(OBJCXX)
+	if    (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+		# Do not let CMake add clang's -lc++ to targets with Objective-C++ in
+		# them. ld64 takes each symbol from the first library that has it, and
+		# -lc++ comes before gcc's own runtime on the link line, so libc++abi's
+		# __dynamic_cast, __gxx_personality_v0 and vmi type-info vtable were
+		# used for the whole engine while the rest of the C++ ABI came from
+		# libstdc++: dynamic_cast returned null on gcc's type info (RmlUi's
+		# Context constructor crashed). The .mm files use the C++ library only
+		# through headers, and the ABI entry points they need (__cxa_*, the
+		# personality routine, operator new/delete) are the shared Itanium
+		# ones, which libstdc++ provides.
+		set(CMAKE_OBJC_IMPLICIT_LINK_LIBRARIES "")
+		set(CMAKE_OBJCXX_IMPLICIT_LINK_LIBRARIES "")
+	endif ()
+endif (APPLE)
+
 # Force Unicode WinAPI
 if (WIN32)
 	add_definitions(-DUNICODE -D_UNICODE)

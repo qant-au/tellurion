@@ -22,7 +22,8 @@
 # Experimental optimised builds (docs/PERFORMANCE.md, "A Profile-Guided,
 # Link-Time Optimised Build"). Off by default, environment only, so that
 # packaging/release-build.sh passes them through. Each refuses build-engine/
-# (name another folder with ENGINE_BUILD) and turns ccache off.
+# (name another folder with ENGINE_BUILD) and turns ccache off. They need
+# ENGINE_COMPILER=clang (below).
 #   ENGINE_LTO=1            ThinLTO (-flto=thin). streflop stays native
 #                           (-fno-lto, rts/lib/CMakeLists.txt).
 #   ENGINE_PGO=generate     instrumented build; run it with
@@ -67,6 +68,36 @@ else
   SPRING_MAC_DIAGNOSTICS=OFF
 fi
 
+# ENGINE_COMPILER: gcc (the default since 2026-12-21, tlr-071) builds C and C++
+# with Homebrew gcc 15, as the Linux and Windows fleet builds do, and only the
+# Objective-C(++) sources with Apple clang (CMakeLists.txt, from RecoilEngine
+# PR #3073). The dbl-64 libm swap is skipped: streflop is already built by gcc
+# with the fleet's flags. ENGINE_COMPILER=clang is the earlier all-clang build
+# with the dbl-64 swap; name its folder with ENGINE_BUILD.
+ENGINE_COMPILER="${ENGINE_COMPILER:-gcc}"
+COMPILER_ARGS=()
+ASM_MAP=""
+case "$ENGINE_COMPILER" in
+  clang) ;;
+  gcc)
+    GCC_PREFIX="$(brew --prefix gcc@15 2>/dev/null)/bin"
+    [ -x "$GCC_PREFIX/g++-15" ] || { echo "FATAL: ENGINE_COMPILER=gcc needs Homebrew gcc@15 (brew install gcc@15)"; exit 1; }
+    ENGINE_CXX="$GCC_PREFIX/g++-15"
+    COMPILER_ARGS=(-DCMAKE_C_COMPILER="$GCC_PREFIX/gcc-15" -DCMAKE_CXX_COMPILER="$ENGINE_CXX")
+    # mimalloc links -latomic whenever the linker accepts it, and gcc's does, which
+    # would tie the engine to Homebrew's libatomic.1.dylib. arm64 atomics are
+    # inline (clang builds never link it), so tell mimalloc it is absent.
+    COMPILER_ARGS+=(-Dmi_has_libatomic=0 -DMI_LIBPATH_atomic=MI_LIBPATH_atomic-NOTFOUND)
+    # gcc hands its output to Apple's assembler, which writes its own working
+    # directory as DW_AT_comp_dir; the map has to reach it too (C and C++ only:
+    # the Objective-C files go through clang's integrated assembler).
+    ASM_MAP="-Wa,-fdebug-prefix-map=$BAR=."
+    # the static third-party set built by gcc too (DevIL is C++)
+    export STATIC_LIBS_COMPILER=gcc
+    ;;
+  *) echo "FATAL: ENGINE_COMPILER must be clang or gcc, not $ENGINE_COMPILER"; exit 2;;
+esac
+
 # Experimental optimised builds (see the header). OPT_CFLAGS go to every
 # language, OPT_LDFLAGS to every link.
 ENGINE_LTO="${ENGINE_LTO:-0}"
@@ -74,6 +105,10 @@ ENGINE_PGO="${ENGINE_PGO:-}"
 OPT_CFLAGS=""
 OPT_LDFLAGS=""
 if [ "$ENGINE_LTO" = 1 ] || [ -n "$ENGINE_PGO" ]; then
+  if [ "$ENGINE_COMPILER" != clang ]; then
+    echo "FATAL: ENGINE_LTO/ENGINE_PGO use clang's flags and profile format; add ENGINE_COMPILER=clang." >&2
+    exit 1
+  fi
   if [ "$BUILD" = "$BAR/build-engine" ]; then
     echo "FATAL: an ENGINE_LTO/ENGINE_PGO build may not go into $BUILD, the folder the app is packaged from." >&2
     echo "  Name another folder with ENGINE_BUILD." >&2
@@ -206,13 +241,16 @@ fi
 PORT_MARK="macOS port ${ENGINE_PORT_VERSION:-$(tr -d '[:space:]' < "$BAR/packaging/PORT_VERSION")}"
 cmake --fresh -S "$SRC" -B "$BUILD" -G Ninja \
   ${CMAKE_EXTRA[@]+"${CMAKE_EXTRA[@]}"} \
+  ${COMPILER_ARGS[@]+"${COMPILER_ARGS[@]}"} \
   -DCMAKE_BUILD_TYPE=RELWITHDEBINFO \
   -DCMAKE_OSX_DEPLOYMENT_TARGET="$MACOSX_DEPLOYMENT_TARGET" \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
-  -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
-  -DCMAKE_C_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
-  -DCMAKE_CXX_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
+  -DCMAKE_CXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP $ASM_MAP" \
+  -DCMAKE_C_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP $ASM_MAP" \
+  -DCMAKE_OBJC_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
+  -DCMAKE_OBJCXX_FLAGS_RELWITHDEBINFO="-O3 -g -DNDEBUG $PREFIX_MAP" \
+  -DCMAKE_C_FLAGS="$PREFIX_MAP $ASM_MAP$OPT_CFLAGS" \
+  -DCMAKE_CXX_FLAGS="$PREFIX_MAP $ASM_MAP$OPT_CFLAGS" \
   -DCMAKE_OBJC_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
   -DCMAKE_OBJCXX_FLAGS="$PREFIX_MAP$OPT_CFLAGS" \
   -DCMAKE_EXE_LINKER_FLAGS="$OPT_LDFLAGS" \
@@ -276,6 +314,10 @@ if [ -f "$SRC/rts/lib/streflop/libm/dbl-64/w_aliases.cpp" ]; then
   LANE=glibc-import
   REF="$BAR/testkit/libm-refs/double-fn-2025lane-clang.txt"
   echo "streflop lane: glibc-import (pure clang, no dbl-64 swap)"
+elif [ "$ENGINE_COMPILER" = gcc ]; then
+  LANE=submodule
+  REF="$BAR/testkit/libm-refs/double-fn-vm26.txt"
+  echo "streflop lane: submodule, built by gcc (no dbl-64 swap needed)"
 else
   LANE=submodule
   REF="$BAR/testkit/libm-refs/double-fn-vm26.txt"
@@ -312,10 +354,11 @@ if true; then
   # fastiroot shim is only needed (and only links) on trees whose streflop
   # exports streflop_libm::fastiroot (the 2026 lane); detect from the archive.
   SHIM=()
-  if nm "$BUILD/rts/lib/streflop/libstreflop.a" 2>/dev/null | grep -q "fastiroot"; then
+  # no grep -q: its early exit SIGPIPEs nm, and under pipefail the test fails
+  if nm "$BUILD/rts/lib/streflop/libstreflop.a" 2>/dev/null | grep fastiroot >/dev/null; then
     SHIM=("$BAR/scripts/fastiroot_shim.cpp")
   fi
-  clang++ -std=c++17 -O2 -DSTREFLOP_NEON -ffp-contract=off \
+  "${ENGINE_CXX:-clang++}" -std=c++17 -O2 -DSTREFLOP_NEON -ffp-contract=off \
     -I"$SRC/rts/lib/streflop" "$BAR/scripts/dfp-small.cpp" \
     ${SHIM[@]+"${SHIM[@]}"} \
     "$BUILD/rts/lib/streflop/libstreflop.a" -o "$BUILD/dfp-verify"

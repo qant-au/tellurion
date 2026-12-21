@@ -3,7 +3,7 @@
 #ifndef MAC_BUG_REPORT_MENU_H
 #define MAC_BUG_REPORT_MENU_H
 
-#include <string>
+
 
 namespace MacBugReport {
 	// "Save Bug Report..." in the application menu: runs the app's sl-bridge
@@ -12,7 +12,9 @@ namespace MacBugReport {
 	// build does not use, so this menu item is the port's way to the logs.
 	// No-op when sl-bridge is not beside the engine (a bare build folder).
 	// After the window exists.
-	void InstallMenuItem(const std::string& writeDir);
+	// A plain C string: this file may be compiled by clang against libc++ while
+	// the engine uses libstdc++ (MacEngineBridge.h explains).
+	void InstallMenuItem(const char* writeDir);
 };
 
 #endif // MAC_BUG_REPORT_MENU_H

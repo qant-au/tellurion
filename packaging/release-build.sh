@@ -3,7 +3,7 @@
 #
 # Produces Tellurion.app (staged, signed, optionally notarized) from
 # the pinned engine tree + pinned/patched Mesa:
-#   build (via scripts/build-engine.sh: -O3 RELWITHDEBINFO, gcc dbl-64 swap,
+#   build (via scripts/build-engine.sh: gcc 15, -O3 RELWITHDEBINFO,
 #   dfp-verify fleet-parity gate) → [sync-test] → [replay certification] →
 #   bundle staging → license collection + license-audit → codesign (hardened
 #   runtime, get-task-allow FORBIDDEN) → [visreg on the signed bundle] →

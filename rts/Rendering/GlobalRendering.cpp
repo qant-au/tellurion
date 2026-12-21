@@ -651,7 +651,7 @@ bool CGlobalRendering::CreateWindowAndContext(const char* title)
 #ifdef __APPLE__
 	MacKeyboard::Init();
 #ifndef HEADLESS
-	MacBugReport::InstallMenuItem(dataDirLocater.GetWriteDirPath());
+	MacBugReport::InstallMenuItem(dataDirLocater.GetWriteDirPath().c_str());
 #endif
 #endif
 
