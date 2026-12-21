@@ -27,6 +27,9 @@ namespace MacEngineBridge {
 
 	// CGlobalRendering::GPUStamp
 	void GPUStamp(const char* label, bool splitPass);
+
+	// Platform::GetProcessExecutablePath(), read once; valid for the process
+	const char* ProcessExecutablePath();
 }
 
 #endif // MAC_ENGINE_BRIDGE_H

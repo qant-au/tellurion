@@ -35,7 +35,6 @@
 #include "MacEngineBridge.h"
 #include "System/Log/ILog.h"
 #include "System/Misc/SpringTime.h"
-#include "System/Platform/Misc.h"
 #include "System/TimeProfiler.h"
 
 // SPRING_MAC_DIAGNOSTICS compiles in the heavier macOS diagnostics (headless
@@ -357,7 +356,7 @@ void SetDriverEnvironment()
 
 	// The ICD file, relative to the engine binary: in an app bundle it is in
 	// Contents/Resources, in an engine folder it sits beside the binary.
-	std::string exeDir = Platform::GetProcessExecutablePath();
+	std::string exeDir = MacEngineBridge::ProcessExecutablePath();
 	if (!exeDir.empty() && exeDir.back() != '/')
 		exeDir += '/';
 

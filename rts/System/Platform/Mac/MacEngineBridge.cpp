@@ -4,6 +4,7 @@
 
 #include "Rendering/GlobalRendering.h"
 #include "System/Config/ConfigHandler.h"
+#include "System/Platform/Misc.h"
 
 #include <string>
 #include <vector>
@@ -37,4 +38,10 @@ namespace MacEngineBridge {
 	}
 
 	void GPUStamp(const char* label, bool splitPass) { globalRendering->GPUStamp(label, splitPass); }
+
+	const char* ProcessExecutablePath()
+	{
+		static const std::string path = Platform::GetProcessExecutablePath();
+		return path.c_str();
+	}
 }
