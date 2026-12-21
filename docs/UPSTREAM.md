@@ -7,7 +7,7 @@ through the next merge.
 
 Pull request and issue numbers are on
 [beyond-all-reason/RecoilEngine](https://github.com/beyond-all-reason/RecoilEngine)
-unless a row says otherwise. States were read on 2026-12-04; re-read them
+unless a row says otherwise. States were read on 2026-12-21; re-read them
 before acting on a row.
 
 ## Rules That Apply
@@ -36,17 +36,18 @@ repository can usefully give that series is testing on Apple hardware.
 ## Ours To Offer
 
 Smallest and most independent first. Each needs an upstream issue before
-code. None has been opened yet.
+code. We have opened none; several are now covered by other people's pull
+requests, named in the Status column.
 
 | Change | Files | Upstream | Status |
 |---|---|---|---|
-| Ignore capture devices in audio hot-plug events | `rts/System/SpringApp.cpp` | follow-up to merged #3340 | not opened |
-| TextureAtlas: null-check `GetTexID` and log why `Finalize` failed | `rts/Rendering/Textures/TextureAtlas.h`, `TextureAtlas.cpp` | none | not opened |
+| Ignore capture devices in audio hot-plug events | `rts/System/SpringApp.cpp` | follow-up to merged #3340 | included in #3866 (open, fixes #3865); drop ours when it lands |
+| TextureAtlas: null-check `GetTexID` and log why `Finalize` failed | `rts/Rendering/Textures/TextureAtlas.h`, `TextureAtlas.cpp` | #3757 (merged 2026-11-18) | the `GetTexID` guard is upstream and `CreateTexture` failures are already logged; only a failed `Allocate()` is still silent |
 | Do not terminate on joinable ext threads at exit | branch `pr/extthreads-joinable-exit` | none | branch prepared; needs an issue, an upstream-style title, and credit to its original author. Upstream may ask for the cause (an `exit()` off the main thread) to be fixed |
-| Resume music after a buffer underrun | `rts/System/Sound/OpenAL/MusicStream.cpp` | none | not opened |
-| Sim: avoid undefined behaviour in the remaining float-to-short heading casts | `rts/System/SpringMath.inl` (`FloatToHeadingWrapped`), `rts/Sim/MoveTypes/HoverAirMoveType.cpp`, `rts/Sim/Path/IPathController.cpp`, `rts/Lua/LuaSyncedMoveCtrl.cpp`, `rts/Lua/LuaSyncedRead.cpp` | precedent: merged #3342 | not opened. Synced. The seven sites give what x86 computes on every platform, also outside `int` range, with a unit test |
-| COB: give `SHIELD_POWER` a defined result outside `int` range | `rts/Sim/Units/Scripts/UnitScript.cpp` | issue #3421 (open) | ask on the issue before sending code: a maintainer leans toward removing `SHIELD_POWER` |
-| Restore shader uniforms before validating a re-linked program | `rts/Rendering/Shaders/Shader.cpp` | none | not opened. Changes every driver, so it needs a Linux and a Windows run |
+| Resume music after a buffer underrun | `rts/System/Sound/OpenAL/MusicStream.cpp` | #3820 (tomjn, open) | in someone else's pull request |
+| Sim: avoid undefined behaviour in the remaining float-to-short heading casts | `rts/System/SpringMath.inl` (`FloatToHeadingWrapped`), `rts/Sim/MoveTypes/HoverAirMoveType.cpp`, `rts/Sim/Path/IPathController.cpp`, `rts/Lua/LuaSyncedMoveCtrl.cpp`, `rts/Lua/LuaSyncedRead.cpp` | #3880 (eun-ice, open); precedent: merged #3342 | covered by #3880, which converts the same sites with `spring::SyncedFloatToShort` (same x86 result). Take #3880 when it merges and drop ours. The 2026.09.03 backport is on branch `test/pr3880-backport` |
+| COB: give `SHIELD_POWER` a defined result outside `int` range | `rts/Sim/Units/Scripts/UnitScript.cpp` | issue #3421; #3818 (tomjn, open); #3880 | in other people's pull requests (#3880 uses `SyncedFloatToInt` here) |
+| Restore shader uniforms before validating a re-linked program | `rts/Rendering/Shaders/Shader.cpp` | #3819 (tomjn, open) | in someone else's pull request |
 | Add a `WindowTitle` setting | `rts/System/SpringApp.cpp` | none | not opened. Needs a changelog snippet |
 | macOS: native message box; system font directories; the Local Network privacy message; the saved window size on HiDPI | `rts/System/Platform/Mac/MessageBox.cpp`, `rts/Rendering/Fonts/CFontTexture.cpp`, `rts/System/Net/Socket.cpp`, `rts/Rendering/GlobalRendering.cpp` | #3271 series | hold until that series settles, then offer as follow-ups |
 
@@ -119,6 +120,12 @@ contribution.
 | #3695 | tomjn | LuaVBO: Lua errors instead of crashes on unusable buffers | open |
 | #3700 | tomjn | Headless: do not decode S3O textures that are never drawn | open |
 | #3615 | moss-orbit-9f339e | Headless builds report no GLSL or NPOT support | open |
+| #3866 | moss-orbit-9f339e | Audio: stop the endless device reopen loop; also ignores capture devices in hot-plug events | open |
+| #3777 | tomjn | macOS: render at Retina resolution with `MacRenderScale` | open |
+| #3818 to #3820 | tomjn | `SHIELD_POWER` outside `int` range, shader uniforms after a re-link, music after a buffer underrun (all three from this layer) | open |
+| #3870 | tomjn | Fall back from geometry shaders on KosmicKrisp, where they draw nothing | open |
+| #3871 | tomjn | Target the M1 instruction set for GCC builds on Apple Silicon | open |
+| #3880 | eun-ice | Synced float-to-int and integer overflow conversions that match x86 on every platform and compiler (covers our heading casts and `SHIELD_POWER`) | open; review asked for. Backport to 2026.09.03 on branch `test/pr3880-backport` |
 | #3271 | tomjn | macOS integration branch (the GL 3.0 check and the DXT alpha fix came from it) | draft |
 
 ## Already Upstream
@@ -132,6 +139,7 @@ contribution.
 | #3690 | macOS: the spinning-disk warning on every archive | merged; in 2026.11.01 and later (pre-releases). Ours drops when one of them is merged |
 | #3691 | nv_dds: `flip_dxt5_alpha` wrote past the block (tomjn) | merged 2026-11-10; in 2026.11.01 and later (pre-releases) |
 | #3631 | Log outside the texture pool mutex when saving a bitmap (moss-orbit-9f339e) | merged 2026-11-18; in 2026.11.03 and later (pre-releases). The carried commit drops when one of them is merged |
+| #3757 | Lua texture atlas used before it is finalized (moss-orbit-9f339e); covers our `GetTexID` guard | merged 2026-11-18 (pre-releases) |
 
 ## Declined Upstream, Removed Here
 
