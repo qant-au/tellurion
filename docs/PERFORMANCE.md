@@ -782,6 +782,26 @@ What is left:
   shipping this.
 - If it ships, the profile has to be trained again for every engine version
   merged, and the release build has to make it. Neither is set up.
+- The flags and the profile format are clang's. Since the engine moved to gcc
+  (below), these builds need `ENGINE_COMPILER=clang`.
+
+### The Engine Built With gcc
+
+Since 2026-12-21 the engine is built with gcc 15 (tlr-071), for determinism
+and not for speed ([DETERMINISM.md](DETERMINISM.md)). The same day, the two
+8v8 replays above were timed on both compilers, three rounds with the builds
+in turn, headless at full speed on the M3 Ultra. The times are wall seconds
+for the whole replay, loading included:
+
+| Replay | clang | gcc |
+|---|---|---|
+| Flats and Forests v2.2 | 205.6 s (202.8 to 207.0) | 216.6 s (214.9 to 219.9), +5.4% |
+| Supreme Isthmus v2.1 | 237.7 s (235.0 to 243.0) | 244.6 s (238.9 to 248.0), +2.9% |
+
+On Flats and Forests the fastest gcc run is slower than the slowest clang run.
+On Supreme Isthmus the ranges overlap. The gcc build kept every fleet replay in
+sync that the clang build keeps, and desyncs SpeedMetal at the same frame
+(36300).
 
 ### Compiling for Apple Silicon
 
