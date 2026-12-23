@@ -446,8 +446,10 @@ of the game to 20:00 of game time.
 Each switch moved the count up by 15 to 30, and each changes a different part
 of the stack. That is more likely the spread between games than a loss from
 every one of them, so none of these figures shows a gain or a loss on its own. An earlier baseline is left out. It
-had 123 slow frames, and its memory footprint climbed to 52 GB, which no later
-run repeated.
+had 123 slow frames, and its memory footprint climbed to 52 GB. None of the
+runs in the table repeated that, but some later games did climb well past the
+usual 12 to 13 GB. The highest was 39 GB, on Titan v3.1 on 2026-12-23. The cause
+is not known.
 
 An exact comparison needs the same replay for every run. That has not been
 done yet.
